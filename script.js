@@ -11,7 +11,8 @@ import {
     sendPasswordResetEmail,
     signOut,
     onAuthStateChanged,
-    sendEmailVerification
+    sendEmailVerification,
+    applyActionCode
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 import {
@@ -262,25 +263,96 @@ async function initFCM(user) {
 // --------------------------------------------------------------------------
 // Authentication Flow & Tab Management
 // --------------------------------------------------------------------------
-window.switchAuthTab = function (tab) {
+let verificationRedirectTimer = null;
+
+function clearAuthFormFields() {
+    const form = document.getElementById("authForm");
+    if (form) form.reset();
+
+    const nameInput = document.getElementById("signupName");
+    const emailInput = document.getElementById("authEmail");
+    const passwordInput = document.getElementById("authPassword");
+    if (nameInput) nameInput.value = "";
+    if (emailInput) emailInput.value = "";
+    if (passwordInput) {
+        passwordInput.value = "";
+        passwordInput.type = "password";
+    }
+
+    const toggleBtn = document.querySelector("#authForm .password-toggle");
+    if (toggleBtn) toggleBtn.innerText = "👁️";
+}
+
+function redirectToLoginPage(message, color = "var(--success-color)", delayMs = 2000) {
+    if (verificationRedirectTimer) {
+        clearTimeout(verificationRedirectTimer);
+        verificationRedirectTimer = null;
+    }
+
+    const authPage = document.getElementById("authPage");
+    const appPage = document.getElementById("appPage");
+    if (authPage) {
+        authPage.classList.remove("hidden");
+        authPage.removeAttribute("inert");
+    }
+    if (appPage) {
+        appPage.classList.add("hidden");
+        appPage.setAttribute("inert", "");
+    }
+    document.body.classList.add("pre-auth");
+
+    const msg = document.getElementById("authMessage");
+    if (msg && message) {
+        msg.style.color = color;
+        msg.innerText = message;
+    }
+
+    clearAuthFormFields();
+
+    verificationRedirectTimer = setTimeout(() => {
+        window.switchAuthTab("login", true);
+        if (msg && message) {
+            msg.style.color = color;
+            msg.innerText = message;
+        }
+        const emailInput = document.getElementById("authEmail");
+        if (emailInput) emailInput.focus();
+        verificationRedirectTimer = null;
+    }, delayMs);
+}
+
+window.switchAuthTab = function (tab, preserveMessage = false) {
     currentAuthTab = tab;
     const loginTab = document.getElementById("tabLogin");
     const signupTab = document.getElementById("tabSignup");
     const nameGroup = document.getElementById("signupNameGroup");
     const submitBtnText = document.querySelector("#authSubmitBtn .btn-text");
+    const msg = document.getElementById("authMessage");
 
     if (tab === "signup") {
-        signupTab.classList.add("active");
-        loginTab.classList.remove("active");
-        nameGroup.classList.remove("hidden");
+        if (signupTab) {
+            signupTab.classList.add("active");
+            signupTab.setAttribute("aria-selected", "true");
+        }
+        if (loginTab) {
+            loginTab.classList.remove("active");
+            loginTab.setAttribute("aria-selected", "false");
+        }
+        if (nameGroup) nameGroup.classList.remove("hidden");
         if (submitBtnText) submitBtnText.innerText = "Create Account";
     } else {
-        loginTab.classList.add("active");
-        signupTab.classList.remove("active");
-        nameGroup.classList.add("hidden");
+        if (loginTab) {
+            loginTab.classList.add("active");
+            loginTab.setAttribute("aria-selected", "true");
+        }
+        if (signupTab) {
+            signupTab.classList.remove("active");
+            signupTab.setAttribute("aria-selected", "false");
+        }
+        if (nameGroup) nameGroup.classList.add("hidden");
         if (submitBtnText) submitBtnText.innerText = "Login";
     }
-    document.getElementById("authMessage").innerText = "";
+    if (!preserveMessage && msg) msg.innerText = "";
 };
 
 window.togglePasswordVisibility = function (inputId, btn) {
@@ -326,12 +398,29 @@ async function handleSignup() {
     try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         await createUserDocument(userCredential.user, name);
-        await sendEmailVerification(userCredential.user);
+
+        // Include continue URL back to this app when allowed by Firebase Authorized Domains
+        try {
+            const actionCodeSettings = {
+                url: `${window.location.origin}${window.location.pathname}?emailVerified=true`,
+                handleCodeInApp: false
+            };
+            await sendEmailVerification(userCredential.user, actionCodeSettings);
+        } catch (verifyErr) {
+            console.warn("[Signup] ActionCodeSettings fallback to default verification email:", verifyErr);
+            await sendEmailVerification(userCredential.user);
+        }
+
         await signOut(auth);
 
+        clearAuthFormFields();
+        const successText = "Account created! Verification email sent. Please verify your email, then log in.";
         msg.style.color = "var(--success-color)";
-        msg.innerText = "Account created! Verification email sent. Please check your inbox.";
+        msg.innerText = successText;
         showToast("Verification email sent! Please verify before login.", "success");
+        window.switchAuthTab("login", true);
+        msg.style.color = "var(--success-color)";
+        msg.innerText = successText;
     } catch (error) {
         msg.style.color = "var(--danger-color)";
         msg.innerText = error.message;
@@ -339,6 +428,45 @@ async function handleSignup() {
         setAuthLoading(false);
     }
 }
+
+async function handleEmailVerificationRedirect() {
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get("mode");
+    const oobCode = params.get("oobCode");
+    const emailVerifiedFlag = params.get("emailVerified");
+
+    if (mode === "verifyEmail" && oobCode) {
+        const msg = document.getElementById("authMessage");
+        try {
+            await applyActionCode(auth, oobCode);
+            window.history.replaceState({}, document.title, window.location.pathname);
+            if (auth.currentUser) {
+                await signOut(auth);
+            }
+            const successMsg = "Account Verification Successful! Redirecting to login...";
+            showToast("Account Verification Successful! Please log in.", "success", 5000);
+            redirectToLoginPage(successMsg, "var(--success-color)", 2000);
+        } catch (err) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+            const errMsg = "Verification link is invalid or expired. Please try logging in or request a new link.";
+            if (msg) {
+                msg.style.color = "var(--danger-color)";
+                msg.innerText = errMsg;
+            }
+            showToast(errMsg, "danger", 5000);
+        }
+    } else if (emailVerifiedFlag === "true") {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        if (auth.currentUser) {
+            await signOut(auth);
+        }
+        const successMsg = "Account Verification Successful! Redirecting to login...";
+        showToast("Account Verification Successful! Please log in.", "success", 5000);
+        redirectToLoginPage(successMsg, "var(--success-color)", 2000);
+    }
+}
+
+handleEmailVerificationRedirect();
 
 async function handleLogin() {
     const email = document.getElementById("authEmail").value.trim();
@@ -655,7 +783,7 @@ window.saveMedicine = async function (e) {
     const editId = document.getElementById("editMedicineId").value;
     const name = document.getElementById("medicineName").value.trim();
     const dosage = document.getElementById("medicineDosage").value.trim();
-    
+
     // Bug 4: Require dosage, do not default to "1" or "1 dose"
     if (!dosage) {
         showToast("Dosage is required (e.g. 500 mg, 1 tablet).", "warning");
@@ -1592,7 +1720,7 @@ function listenToPatientAlerts(patientId, patientName) {
                                         icon: "https://cdn-icons-png.flaticon.com/512/2966/2966489.png",
                                         requireInteraction: true
                                     });
-                                } catch (e) {}
+                                } catch (e) { }
                             }
                         } else if (alert.type === "MISSED_DOSE") {
                             playReminderChime();
@@ -1838,7 +1966,7 @@ function handleFunctionError(err, contextName = "AI Assistant") {
     return msg;
 }
 
-window.saveGeminiKey = async function() {
+window.saveGeminiKey = async function () {
     const key = document.getElementById("userGeminiApiKey").value.trim();
     if (key) {
         localStorage.setItem("medicare_gemini_key", key);
@@ -1849,7 +1977,7 @@ window.saveGeminiKey = async function() {
     }
 };
 
-window.removeGeminiKey = function() {
+window.removeGeminiKey = function () {
     localStorage.removeItem("medicare_gemini_key");
     localStorage.removeItem("medicare_gemini_model");
     localStorage.removeItem("medicare_gemini_model_time");
@@ -1868,19 +1996,19 @@ window.removeGeminiKey = function() {
 };
 
 // Dynamic Model Selection & Unified API Call
-window.getAvailableGeminiModels = async function(apiKey) {
+window.getAvailableGeminiModels = async function (apiKey) {
     let models = [];
     let pageToken = "";
     try {
         do {
             let url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100`;
             if (pageToken) url += `&pageToken=${pageToken}`;
-            
+
             const res = await fetch(url, {
                 method: "GET",
                 headers: { "x-goog-api-key": apiKey }
             });
-            
+
             if (!res.ok) {
                 if (res.status === 400 || res.status === 403) throw new Error("Invalid API key or API disabled.");
                 if (res.status === 429) throw new Error("Rate limit exceeded. Please wait a minute.");
@@ -1892,14 +2020,14 @@ window.getAvailableGeminiModels = async function(apiKey) {
             }
             pageToken = data.nextPageToken || "";
         } while (pageToken);
-        
+
         return models.filter(m => m.supportedGenerationMethods && m.supportedGenerationMethods.includes("generateContent"));
     } catch (e) {
         throw e;
     }
 };
 
-window.pickBestGeminiModel = function(models) {
+window.pickBestGeminiModel = function (models) {
     if (!models || models.length === 0) return "";
 
     let getVer = (name) => {
@@ -1934,11 +2062,11 @@ window.pickBestGeminiModel = function(models) {
     if (flashStable.length > 0) return flashStable[0].name;
     if (flashLite.length > 0) return flashLite[0].name;
     if (others.length > 0) return others[0].name;
-    
-    return (models && models.length > 0) ? models[0].name : ""; 
+
+    return (models && models.length > 0) ? models[0].name : "";
 };
 
-window.getActiveModel = async function(apiKey = null, forceRefresh = false, excludeModel = null) {
+window.getActiveModel = async function (apiKey = null, forceRefresh = false, excludeModel = null) {
     const key = apiKey || localStorage.getItem("medicare_gemini_key");
     const override = document.getElementById("geminiModelOverride")?.value;
     if (!forceRefresh && override && override !== "auto" && override !== excludeModel) {
@@ -1972,7 +2100,7 @@ window.getActiveModel = async function(apiKey = null, forceRefresh = false, excl
 };
 window.getGeminiModel = window.getActiveModel;
 
-window.populateModelDropdown = async function(apiKey) {
+window.populateModelDropdown = async function (apiKey) {
     const sel = document.getElementById("geminiModelOverride");
     if (!sel) return;
     try {
@@ -1989,7 +2117,7 @@ window.populateModelDropdown = async function(apiKey) {
     }
 };
 
-window.callGemini = async function(prompt, options = {}) {
+window.callGemini = async function (prompt, options = {}) {
     const apiKey = options.apiKey || localStorage.getItem("medicare_gemini_key");
     if (!apiKey) {
         throw new Error("Add your Gemini key to enable AI.");
@@ -2009,8 +2137,18 @@ window.callGemini = async function(prompt, options = {}) {
     let cleanModelName = modelName.startsWith("models/") ? modelName : `models/${modelName}`;
     const url = `https://generativelanguage.googleapis.com/v1beta/${cleanModelName}:generateContent`;
 
+    const parts = [{ text: prompt }];
+    if (options.inlineData && options.inlineData.data && options.inlineData.mimeType) {
+        parts.push({
+            inline_data: {
+                mime_type: options.inlineData.mimeType,
+                data: options.inlineData.data
+            }
+        });
+    }
+
     const payload = {
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        contents: [{ role: "user", parts }],
         generationConfig: options.generationConfig || { temperature: 0.4, maxOutputTokens: 700 }
     };
     if (options.systemInstruction) {
@@ -2063,7 +2201,7 @@ window.callGemini = async function(prompt, options = {}) {
 };
 window.callGeminiAPI = window.callGemini;
 
-window.testGeminiKey = async function() {
+window.testGeminiKey = async function () {
     const inputKey = document.getElementById("userGeminiApiKey")?.value.trim();
     const key = inputKey || localStorage.getItem("medicare_gemini_key");
     if (!key) {
@@ -2139,7 +2277,7 @@ window.testGeminiKey = async function() {
             activeText.innerText = `Active Model: ${workingModel.replace('models/', '')}`;
         }
         showToast(`API Key valid. Active model: ${workingModel.replace('models/', '')}`, "success");
-    } catch(e) {
+    } catch (e) {
         if (statusEl) {
             statusEl.innerText = "Status: Key test failed. ❌";
             statusEl.style.color = "var(--danger-color)";
@@ -2149,7 +2287,7 @@ window.testGeminiKey = async function() {
     }
 };
 
-window.loadGeminiKeyUI = async function() {
+window.loadGeminiKeyUI = async function () {
     const key = localStorage.getItem("medicare_gemini_key");
     if (key) {
         const input = document.getElementById("userGeminiApiKey");
@@ -2213,7 +2351,7 @@ window.askHealthAI = async function (e) {
         const medSummary = medicines.map(m => `${m.name} (${m.dosage || '1 dose'})`).join(", ");
         const appSummary = appointments.map(a => `${a.doctor} on ${a.date}`).join(", ");
         const docSummary = doctors.map(d => d.name).join(", ");
-        
+
         const systemInstruction = `You are a helpful AI Health Assistant for the MediCare app. The user's active medicines are: ${medSummary}. Their upcoming appointments are: ${appSummary}. Their saved doctors are: ${docSummary}. Answer their health queries politely and concisely. Do not provide critical medical diagnoses, advise them to see a doctor for serious issues.`;
 
         const answer = await window.callGemini(question, { systemInstruction });
@@ -2373,7 +2511,7 @@ window.filterHistoryByDate = function () {
 // --------------------------------------------------------------------------
 // UNIFIED ADHERENCE DATA & ANALYTICS COMPUTATION (Bug 3)
 // --------------------------------------------------------------------------
-window.getMedicareAdherenceStats = function() {
+window.getMedicareAdherenceStats = function () {
     // 1. Current day (today) calculation
     let takenToday = 0, pendingToday = 0, missedToday = 0;
     medicines.forEach(m => {
@@ -2910,7 +3048,7 @@ function loadSpeechSettings() {
         if (saved) {
             speechSettings = Object.assign(speechSettings, JSON.parse(saved));
         }
-    } catch (e) {}
+    } catch (e) { }
 
     const toggle = document.getElementById("speakRemindersToggle");
     const langSel = document.getElementById("voiceLanguageSelect");
@@ -2959,7 +3097,7 @@ window.updateSpeechSettings = function () {
 
     try {
         localStorage.setItem("medicare_speech_settings", JSON.stringify(speechSettings));
-    } catch (e) {}
+    } catch (e) { }
 };
 
 function unlockSpeechAudio() {
@@ -2971,7 +3109,7 @@ function unlockSpeechAudio() {
         window.speechSynthesis.speak(dummy);
         speechUnlocked = true;
         console.log("[SpeechSynthesis] Speech audio unlocked via user interaction.");
-    } catch (e) {}
+    } catch (e) { }
 }
 document.addEventListener("click", unlockSpeechAudio, { capture: true });
 
@@ -3066,10 +3204,14 @@ window.testVoiceReminder = function () {
 // --------------------------------------------------------------------------
 let recognition = null;
 let isVoiceListening = false;
+let isVoiceStarting = false;
+let voiceHasProcessedResult = false;
+let voiceLastTranscript = "";
+let voiceHadError = false;
 
 window.toggleVoiceAssistant = function () {
     unlockSpeechAudio();
-    if (isVoiceListening) {
+    if (isVoiceListening || isVoiceStarting) {
         stopVoiceAssistant();
     } else {
         startVoiceAssistant();
@@ -3095,26 +3237,43 @@ window.startVoiceAssistant = async function () {
         return;
     }
 
+    isVoiceStarting = true;
+    voiceHasProcessedResult = false;
+    voiceLastTranscript = "";
+    voiceHadError = false;
+
     try {
         if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            await navigator.mediaDevices.getUserMedia({ audio: true });
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            // Release mic stream immediately so SpeechRecognition has exclusive access
+            stream.getTracks().forEach(track => track.stop());
         }
     } catch (permErr) {
         console.warn("Mic permission error:", permErr);
         const msg = "Microphone access denied. Please allow microphone permissions in your browser address bar.";
         if (textEl) textEl.innerText = msg;
         showToast(msg, "danger");
+        isVoiceStarting = false;
         return;
     }
 
-    try {
-        recognition = new SpeechRecognition();
-        const langSelect = document.getElementById("voiceLanguage");
-        recognition.lang = langSelect ? langSelect.value : "en-IN";
-        recognition.continuous = false;
-        recognition.interimResults = true;
+    // Abort any lingering recognition instance before creating a fresh one
+    if (recognition) {
+        try { recognition.abort(); } catch (e) { }
+        recognition = null;
+    }
 
-        recognition.onstart = function () {
+    try {
+        const rec = new SpeechRecognition();
+        recognition = rec;
+        const langSelect = document.getElementById("voiceLanguage");
+        rec.lang = langSelect ? langSelect.value : "en-IN";
+        rec.continuous = false;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+
+        rec.onstart = function () {
+            isVoiceStarting = false;
             isVoiceListening = true;
             if (btn) {
                 btn.innerText = "🛑 Stop Voice Input";
@@ -3124,23 +3283,38 @@ window.startVoiceAssistant = async function () {
             if (textEl) textEl.innerText = "Listening... Speak your command now (e.g. 'Add Dolo 650 at 8 PM stock 15').";
         };
 
-        recognition.onresult = function (event) {
-            let transcript = "";
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-                transcript += event.results[i][0].transcript;
+        rec.onresult = function (event) {
+            let finalText = "";
+            let interimText = "";
+            for (let i = 0; i < event.results.length; i++) {
+                const chunk = event.results[i][0]?.transcript || "";
+                if (event.results[i].isFinal) {
+                    finalText += chunk + " ";
+                } else {
+                    interimText += chunk + " ";
+                }
             }
 
-            // Always display raw transcript in the voice text box so user sees what was heard
-            if (textEl) textEl.innerText = transcript;
+            const combined = (finalText + interimText).trim();
+            if (combined) {
+                voiceLastTranscript = combined;
+                if (textEl) textEl.innerText = combined;
+            }
 
-            const isFinal = event.results[event.results.length - 1].isFinal;
-            if (isFinal && transcript.trim()) {
-                processVoiceCommand(transcript.trim());
+            const trimmedFinal = finalText.trim();
+            if (trimmedFinal && !voiceHasProcessedResult) {
+                voiceHasProcessedResult = true;
+                stopVoiceAssistant();
+                processVoiceCommand(trimmedFinal);
             }
         };
 
-        recognition.onerror = function (event) {
+        rec.onerror = function (event) {
             console.error("Speech recognition error:", event.error);
+            if (event.error === "aborted" && voiceHasProcessedResult) {
+                return;
+            }
+            voiceHadError = true;
             let errMsg = "Voice input error: " + event.error;
             if (event.error === "not-allowed") errMsg = "Microphone permission blocked. Please unblock mic in address bar.";
             else if (event.error === "no-speech") errMsg = "No speech detected. Please try speaking again.";
@@ -3152,28 +3326,42 @@ window.startVoiceAssistant = async function () {
             stopVoiceAssistant();
         };
 
-        recognition.onend = function () {
-            stopVoiceAssistant();
+        rec.onend = function () {
+            const fallbackTranscript = voiceLastTranscript.trim();
+            const shouldProcessFallback = !voiceHasProcessedResult && !voiceHadError && fallbackTranscript.length > 0;
+            if (shouldProcessFallback) {
+                voiceHasProcessedResult = true;
+            }
+            resetVoiceAssistantUI();
+            if (shouldProcessFallback) {
+                processVoiceCommand(fallbackTranscript);
+            }
         };
 
-        recognition.start();
+        rec.start();
     } catch (e) {
         showToast("Failed to start speech recognition: " + e.message, "danger");
         stopVoiceAssistant();
     }
 };
 
-function stopVoiceAssistant() {
+function resetVoiceAssistantUI() {
     isVoiceListening = false;
-    if (recognition) {
-        try { recognition.stop(); } catch (e) {}
-        recognition = null;
-    }
+    isVoiceStarting = false;
+    recognition = null;
     const btn = document.getElementById("voiceBtn");
     if (btn) {
         btn.innerText = "🎤 Start Voice Input";
         btn.style.background = "";
         btn.style.color = "";
+    }
+}
+
+function stopVoiceAssistant() {
+    const active = recognition;
+    resetVoiceAssistantUI();
+    if (active) {
+        try { active.stop(); } catch (e) { }
     }
 }
 
@@ -3278,7 +3466,7 @@ function matchCommonMedicine(token) {
     return token.charAt(0).toUpperCase() + token.slice(1);
 }
 
-window.normaliseVoiceTranscript = function(raw) {
+window.normaliseVoiceTranscript = function (raw) {
     if (!raw) return "";
     let s = raw.trim();
 
@@ -3307,7 +3495,7 @@ window.normaliseVoiceTranscript = function(raw) {
     return s;
 };
 
-window.parseVoiceLocally = function(transcript) {
+window.parseVoiceLocally = function (transcript) {
     if (!transcript || typeof transcript !== "string") return null;
 
     const normalised = window.normaliseVoiceTranscript(transcript);
@@ -3463,7 +3651,7 @@ window.parseVoiceLocally = function(transcript) {
     };
 };
 
-window.showVoiceConfirmModal = function(parsed) {
+window.showVoiceConfirmModal = function (parsed) {
     return new Promise((resolve) => {
         const modal = document.getElementById("voiceConfirmModal");
         if (!modal) {
@@ -3493,11 +3681,24 @@ window.showVoiceConfirmModal = function(parsed) {
         dosageInput.value = parsed.dosage || "";
         if (!parsed.dosage) dosageInput.classList.add("input-highlight-error");
 
-        // Time & AM/PM
+        // Time & AM/PM (keep time input and meridiem select synchronized)
         let initialTime = (parsed.times && parsed.times[0]) ? parsed.times[0] : "20:00";
         timeInput.value = initialTime;
         const [h] = initialTime.split(":").map(Number);
         meridiemSelect.value = (h >= 12) ? "PM" : "AM";
+
+        timeInput.onchange = () => {
+            if (!timeInput.value) return;
+            const [th] = timeInput.value.split(":").map(Number);
+            meridiemSelect.value = (th >= 12) ? "PM" : "AM";
+        };
+        meridiemSelect.onchange = () => {
+            if (!timeInput.value) return;
+            let [th, tm] = timeInput.value.split(":").map(Number);
+            if (meridiemSelect.value === "PM" && th < 12) th += 12;
+            if (meridiemSelect.value === "AM" && th >= 12) th -= 12;
+            timeInput.value = `${th.toString().padStart(2, "0")}:${tm.toString().padStart(2, "0")}`;
+        };
 
         // Meridiem ambiguity warning
         if (parsed.meridiemAmbiguous) {
@@ -3530,6 +3731,8 @@ window.showVoiceConfirmModal = function(parsed) {
             modal.classList.add("hidden");
             saveBtn.onclick = null;
             cancelBtn.onclick = null;
+            timeInput.onchange = null;
+            meridiemSelect.onchange = null;
         };
 
         cancelBtn.onclick = () => {
@@ -3600,8 +3803,13 @@ Output ONLY valid JSON matching this exact structure:
             const text = await window.callGemini(cmd, { systemInstruction: systemPrompt });
             if (text) {
                 const cleanJson = text.replace(/```json/gi, "").replace(/```/g, "").trim();
-                const aiParsed = JSON.parse(cleanJson);
+                const jsonMatch = cleanJson.match(/\{[\s\S]*\}/);
+                const aiParsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleanJson);
                 if (aiParsed && aiParsed.name) {
+                    if (!Array.isArray(aiParsed.times) || aiParsed.times.length === 0) {
+                        aiParsed.times = ["20:00"];
+                        aiParsed.meridiemAmbiguous = true;
+                    }
                     parsed = aiParsed;
                 }
             }
@@ -3965,6 +4173,772 @@ function formatTime(timeStr) {
     d.setHours(h, m);
     return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
+
+// --------------------------------------------------------------------------
+// SECTION D: PRESCRIPTION SCANNER (OCR with Tesseract.js + Gemini AI)
+// --------------------------------------------------------------------------
+let rxScanState = {
+    file: null,
+    dataUrl: "",
+    base64Data: "",
+    mimeType: "",
+    ocrText: "",
+    extracted: null
+};
+
+function escapeHtml(str) {
+    return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function normalizeRxTime(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    const match = raw.trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return "";
+    const h = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    if (h < 0 || h > 23 || m < 0 || m > 59) return "";
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function normalizeRxCategory(raw) {
+    const s = String(raw || "").toLowerCase();
+    if (s.includes("syrup") || s.includes("liquid") || s.includes("susp") || s.includes("ml")) return "Syrup";
+    if (s.includes("inject") || s.includes("inj") || s.includes("vial")) return "Injection";
+    if (s.includes("drop")) return "Drops";
+    return "Tablet";
+}
+
+function normalizeRxFoodTiming(raw) {
+    const s = String(raw || "").toLowerCase();
+    if (s.includes("before") || s.includes("empty") || s.includes("ac")) return "Before Food";
+    if (s.includes("with") || s.includes("meal")) return "With Food";
+    if (s.includes("any")) return "Anytime";
+    return "After Food";
+}
+
+window.handlePrescriptionScanFile = function (event) {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+        showToast("Please select or capture a valid image file (JPG, PNG, WebP).", "warning");
+        return;
+    }
+
+    const previewWrap = document.getElementById("rxScanPreviewWrap");
+    const previewImg = document.getElementById("rxScanPreviewImg");
+    const fileNameEl = document.getElementById("rxScanFileName");
+    const scanBtn = document.getElementById("rxScanBtn");
+    const statusEl = document.getElementById("rxScanStatus");
+    const ocrDetails = document.getElementById("rxRawOcrDetails");
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        const dataUrl = ev.target.result;
+        const commaIdx = dataUrl.indexOf(",");
+        rxScanState = {
+            file,
+            dataUrl,
+            base64Data: commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : "",
+            mimeType: file.type || "image/jpeg",
+            ocrText: "",
+            extracted: null
+        };
+
+        if (previewImg) previewImg.src = dataUrl;
+        if (previewWrap) previewWrap.classList.remove("hidden");
+        if (fileNameEl) fileNameEl.innerText = file.name || "Captured prescription";
+        if (scanBtn) scanBtn.disabled = false;
+        if (statusEl) statusEl.innerText = "Image ready. Click 'Scan & Extract Details' to analyze.";
+        if (ocrDetails) ocrDetails.classList.add("hidden");
+    };
+    reader.onerror = () => {
+        showToast("Failed to read the selected image file.", "danger");
+    };
+    reader.readAsDataURL(file);
+};
+
+window.clearPrescriptionScan = function () {
+    rxScanState = { file: null, dataUrl: "", base64Data: "", mimeType: "", ocrText: "", extracted: null };
+    const fileInput = document.getElementById("rxScanFileInput");
+    const camInput = document.getElementById("rxScanCameraInput");
+    const previewWrap = document.getElementById("rxScanPreviewWrap");
+    const previewImg = document.getElementById("rxScanPreviewImg");
+    const scanBtn = document.getElementById("rxScanBtn");
+    const statusEl = document.getElementById("rxScanStatus");
+    const progressWrap = document.getElementById("rxScanProgressWrap");
+    const progressBar = document.getElementById("rxScanProgressBar");
+    const ocrDetails = document.getElementById("rxRawOcrDetails");
+    const ocrPre = document.getElementById("rxRawOcrText");
+
+    if (fileInput) fileInput.value = "";
+    if (camInput) camInput.value = "";
+    if (previewImg) previewImg.src = "";
+    if (previewWrap) previewWrap.classList.add("hidden");
+    if (scanBtn) scanBtn.disabled = true;
+    if (statusEl) statusEl.innerText = "Upload or capture a clear photo of your prescription to get started.";
+    if (progressWrap) progressWrap.classList.add("hidden");
+    if (progressBar) progressBar.style.width = "0%";
+    if (ocrDetails) ocrDetails.classList.add("hidden");
+    if (ocrPre) ocrPre.innerText = "";
+};
+
+window.parsePrescriptionLocally = function (ocrText) {
+    const text = String(ocrText || "");
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+    let doctorName = "";
+    let prescriptionDate = "";
+    const medicinesFound = [];
+
+    const docMatch = text.match(/\bDr\.?\s+([A-Za-z][A-Za-z\s.]{1,35})/i);
+    if (docMatch) doctorName = ("Dr. " + docMatch[1].trim()).replace(/\s{2,}/g, " ");
+
+    const dateMatch = text.match(/\b(\d{4}-\d{2}-\d{2})\b/) || text.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/);
+    if (dateMatch) {
+        if (dateMatch[0].includes("-") && dateMatch[1].length === 4) {
+            prescriptionDate = dateMatch[0];
+        } else if (dateMatch[3]) {
+            const yr = dateMatch[3].length === 2 ? `20${dateMatch[3]}` : dateMatch[3];
+            const mo = dateMatch[2].padStart(2, "0");
+            const dy = dateMatch[1].padStart(2, "0");
+            if (parseInt(mo, 10) >= 1 && parseInt(mo, 10) <= 12 && parseInt(dy, 10) >= 1 && parseInt(dy, 10) <= 31) {
+                prescriptionDate = `${yr}-${mo}-${dy}`;
+            }
+        }
+    }
+
+    const lineRegex = /^(?:tab\.?|tablet|cap\.?|capsule|syr\.?|syrup|inj\.?|injection|drops?|rx\.?|\d+[.)])?\s*([A-Za-z][A-Za-z0-9\-\s]{2,32}?)\s+(\d+(?:\.\d+)?\s*(?:mg|g|ml|mcg|iu|%))/i;
+    const freqTimeMap = [
+        { re: /\b1\s*-\s*1\s*-\s*1\b|\btid\b|\btds\b|\bthrice\b|\b3\s*times/i, times: ["08:00", "14:00", "20:00"] },
+        { re: /\b1\s*-\s*0\s*-\s*1\b|\bbd\b|\bbid\b|\btwice\b|\b2\s*times/i, times: ["08:00", "20:00"] },
+        { re: /\b1\s*-\s*1\s*-\s*0\b/i, times: ["08:00", "14:00"] },
+        { re: /\b0\s*-\s*1\s*-\s*1\b/i, times: ["14:00", "20:00"] },
+        { re: /\b0\s*-\s*0\s*-\s*1\b|\bhs\b|\bbedtime\b|\bnight\b/i, times: ["21:00"] },
+        { re: /\b0\s*-\s*1\s*-\s*0\b|\bafternoon\b/i, times: ["13:00"] },
+        { re: /\b1\s*-\s*0\s*-\s*0\b|\bod\b|\bonce\b|\bmorning\b/i, times: ["08:00"] }
+    ];
+
+    const ignoreHeaderRe = /\b(patient|address|phone|clinic|hospital|date|age|sex|weight|signature|license|reg\s*no|rx\s*no|diagnosis|advice|follow\s*up)\b/i;
+
+    for (const line of lines) {
+        if (ignoreHeaderRe.test(line)) continue;
+        const m = line.match(lineRegex);
+        if (!m) continue;
+
+        const cleanName = m[1].replace(/\b(tab|tablet|cap|capsule|syr|syrup|inj|injection|drops)\b\.?/gi, "").trim();
+        if (cleanName.length < 2) continue;
+
+        const dosage = m[2].replace(/\s+/g, " ").trim();
+        const category = normalizeRxCategory(line);
+        let foodTiming = "After Food";
+        if (/\b(before food|before meal|empty stomach|ac)\b/i.test(line)) foodTiming = "Before Food";
+        else if (/\b(with food|with meal)\b/i.test(line)) foodTiming = "With Food";
+        else if (/\b(anytime|any time)\b/i.test(line)) foodTiming = "Anytime";
+
+        let times = ["08:00"];
+        for (const entry of freqTimeMap) {
+            if (entry.re.test(line)) {
+                times = [...entry.times];
+                break;
+            }
+        }
+
+        let stock = null;
+        const stockMatch = line.match(/(?:qty|quantity|stock|total|#)\s*[:\-]?\s*(\d+)/i) || line.match(/\b(\d+)\s*(?:tabs?|tablets?|caps?|capsules?|days?)\b/i);
+        if (stockMatch) stock = parseInt(stockMatch[1], 10);
+
+        medicinesFound.push({
+            name: matchCommonMedicine(cleanName),
+            dosage,
+            category,
+            foodTiming,
+            stock,
+            times,
+            repeatDaily: true,
+            notes: line
+        });
+    }
+
+    return {
+        doctorName,
+        prescriptionDate,
+        medicines: medicinesFound
+    };
+};
+
+window.scanPrescription = async function () {
+    if (!rxScanState.file || !rxScanState.dataUrl) {
+        showToast("Please upload or capture a prescription photo first.", "warning");
+        return;
+    }
+
+    const scanBtn = document.getElementById("rxScanBtn");
+    const statusEl = document.getElementById("rxScanStatus");
+    const progressWrap = document.getElementById("rxScanProgressWrap");
+    const progressBar = document.getElementById("rxScanProgressBar");
+    const ocrDetails = document.getElementById("rxRawOcrDetails");
+    const ocrPre = document.getElementById("rxRawOcrText");
+
+    const setStatus = (msg, pct = null) => {
+        if (statusEl) statusEl.innerText = msg;
+        if (pct !== null && progressWrap && progressBar) {
+            progressWrap.classList.remove("hidden");
+            progressBar.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+        }
+    };
+
+    if (scanBtn) scanBtn.disabled = true;
+
+    try {
+        // Step 1: OCR via Tesseract.js
+        let ocrText = "";
+        if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
+            setStatus("Running OCR on prescription image...", 10);
+            const result = await window.Tesseract.recognize(rxScanState.dataUrl, "eng", {
+                logger: (info) => {
+                    if (info.status === "recognizing text" && typeof info.progress === "number") {
+                        setStatus(`Reading prescription text (${Math.round(info.progress * 100)}%)...`, 15 + info.progress * 55);
+                    } else if (info.status) {
+                        setStatus(`OCR: ${info.status}...`, 15);
+                    }
+                }
+            });
+            ocrText = (result?.data?.text || "").trim();
+        } else {
+            setStatus("OCR library unavailable — attempting AI vision extraction...", 35);
+            if (!localStorage.getItem("medicare_gemini_key")) {
+                throw new Error("OCR engine failed to load (check internet connection). Add a Gemini API key or retry.");
+            }
+        }
+
+        rxScanState.ocrText = ocrText;
+        if (ocrPre && ocrDetails && ocrText) {
+            ocrPre.innerText = ocrText;
+            ocrDetails.classList.remove("hidden");
+        }
+
+        // Step 2: Structured extraction with Gemini AI (with OCR text + image)
+        let extracted = null;
+        let usedAI = false;
+        const apiKey = localStorage.getItem("medicare_gemini_key");
+
+        if (apiKey) {
+            setStatus("Analyzing prescription with Gemini AI...", 78);
+            const systemInstruction = `You are a careful medical prescription OCR assistant.
+Extract prescription details from the provided prescription image and OCR text.
+Never invent medicines that are not present. If a field is unclear, leave it blank or null so the user can verify it.
+Convert dosing schedules into 24-hour HH:MM times (e.g., 1-0-1 / BD / twice daily -> ["08:00", "20:00"], 1-1-1 / TID / TDS -> ["08:00", "14:00", "20:00"], OD / morning -> ["08:00"], HS / bedtime -> ["21:00"]).
+Return ONLY valid JSON with this exact schema:
+{
+  "doctorName": string,
+  "prescriptionDate": string (YYYY-MM-DD or ""),
+  "medicines": [
+    {
+      "name": string,
+      "dosage": string (e.g. "500 mg", "5 ml", "1 tablet"),
+      "category": "Tablet" | "Syrup" | "Injection" | "Drops",
+      "foodTiming": "Before Food" | "After Food" | "With Food" | "Anytime",
+      "stock": number | null,
+      "times": string[] (24h HH:MM),
+      "repeatDaily": boolean,
+      "notes": string
+    }
+  ]
+}`;
+            const prompt = `Extract all medicines and details from this prescription.\n\nOCR TEXT:\n${ocrText || "(OCR text unavailable — rely on the attached image.)"}`;
+
+            try {
+                let aiText = "";
+                try {
+                    aiText = await window.callGemini(prompt, {
+                        systemInstruction,
+                        inlineData: rxScanState.base64Data ? { mimeType: rxScanState.mimeType, data: rxScanState.base64Data } : undefined,
+                        generationConfig: { temperature: 0.1, maxOutputTokens: 1500 }
+                    });
+                } catch (imgErr) {
+                    if (ocrText) {
+                        console.warn("[PrescriptionScanner] Multimodal call failed, retrying with OCR text only:", imgErr);
+                        aiText = await window.callGemini(prompt, {
+                            systemInstruction,
+                            generationConfig: { temperature: 0.1, maxOutputTokens: 1500 }
+                        });
+                    } else {
+                        throw imgErr;
+                    }
+                }
+
+                const cleanJson = aiText.replace(/```json/gi, "").replace(/```/g, "").trim();
+                const match = cleanJson.match(/\{[\s\S]*\}/);
+                const parsed = JSON.parse(match ? match[0] : cleanJson);
+                if (parsed && Array.isArray(parsed.medicines)) {
+                    extracted = {
+                        doctorName: parsed.doctorName || "",
+                        prescriptionDate: parsed.prescriptionDate || "",
+                        medicines: parsed.medicines.map(m => ({
+                            name: String(m.name || "").trim(),
+                            dosage: String(m.dosage || "").trim(),
+                            category: normalizeRxCategory(m.category),
+                            foodTiming: normalizeRxFoodTiming(m.foodTiming),
+                            stock: (m.stock !== null && m.stock !== undefined && !isNaN(Number(m.stock))) ? Math.max(0, parseInt(m.stock, 10)) : null,
+                            times: Array.isArray(m.times) && m.times.map(normalizeRxTime).filter(Boolean).length > 0
+                                ? m.times.map(normalizeRxTime).filter(Boolean)
+                                : ["08:00"],
+                            repeatDaily: m.repeatDaily !== false,
+                            notes: String(m.notes || "").trim()
+                        }))
+                    };
+                    usedAI = true;
+                }
+            } catch (aiErr) {
+                console.warn("[PrescriptionScanner] Gemini extraction failed, falling back to local parser:", aiErr);
+                showToast("AI extraction unavailable — used local OCR parser instead. Please review carefully.", "warning", 5000);
+            }
+        }
+
+        // Step 3: Local OCR parser fallback
+        if (!extracted) {
+            setStatus("Parsing extracted OCR text locally...", 90);
+            extracted = window.parsePrescriptionLocally(ocrText);
+        }
+
+        // Always open verification modal even if 0 medicines detected so user can inspect OCR & add manually
+        if (!extracted.medicines || extracted.medicines.length === 0) {
+            extracted.medicines = [{
+                name: "",
+                dosage: "",
+                category: "Tablet",
+                foodTiming: "After Food",
+                stock: null,
+                times: ["08:00"],
+                repeatDaily: true,
+                notes: ""
+            }];
+            showToast("No medicine lines were auto-detected. Review the OCR text and enter details below.", "warning", 6000);
+        } else {
+            showToast(`Extracted ${extracted.medicines.length} medicine(s) (${usedAI ? "OCR + Gemini AI" : "Local OCR"}). Please verify before saving.`, "success", 5000);
+        }
+
+        rxScanState.extracted = extracted;
+        setStatus(`Done! Extracted ${extracted.medicines.length} item(s). Awaiting your confirmation.`, 100);
+        window.openPrescriptionConfirmModal(extracted, ocrText, rxScanState.dataUrl, usedAI);
+    } catch (err) {
+        console.error("[PrescriptionScanner] Error:", err);
+        setStatus(`Scan failed: ${err.message}`, null);
+        if (progressWrap) progressWrap.classList.add("hidden");
+        showToast("Prescription scan failed: " + err.message, "danger", 5000);
+    } finally {
+        if (scanBtn) scanBtn.disabled = !rxScanState.file;
+    }
+};
+
+function buildRxMedicineRowHtml(med, idx) {
+    const times = (Array.isArray(med.times) && med.times.length > 0) ? med.times : ["08:00"];
+    const timesHtml = times.map(t => `
+        <div class="rx-time-chip">
+            <input type="time" class="rx-med-time" value="${escapeHtml(t || "08:00")}" required>
+            <button type="button" class="rx-remove-time-btn" onclick="removeRxRowTime(this)" title="Remove time">✕</button>
+        </div>
+    `).join("");
+
+    const stockVal = (med.stock !== null && med.stock !== undefined && !isNaN(med.stock)) ? med.stock : "";
+    const nameClass = !med.name ? "input-highlight-error" : "";
+    const dosageClass = !med.dosage ? "input-highlight-error" : "";
+
+    return `
+        <div class="rx-med-card" data-rx-index="${idx}">
+            <div class="rx-med-card-header">
+                <label class="repeat-box" style="font-weight:600;margin:0;cursor:pointer;">
+                    <input type="checkbox" class="rx-med-include" checked>
+                    <span>Medicine #${idx + 1}</span>
+                </label>
+                <button type="button" class="delete-btn rx-remove-card-btn" onclick="removePrescriptionModalRow(this)">Remove</button>
+            </div>
+            <div class="rx-med-grid">
+                <div class="form-group">
+                    <label>Medicine Name <span style="color:var(--danger-color)">*</span></label>
+                    <input type="text" class="rx-med-name ${nameClass}" value="${escapeHtml(med.name || "")}" placeholder="e.g. Amoxicillin">
+                </div>
+                <div class="form-group">
+                    <label>Dosage <span style="color:var(--danger-color)">*</span></label>
+                    <input type="text" class="rx-med-dosage ${dosageClass}" value="${escapeHtml(med.dosage || "")}" placeholder="e.g. 500 mg">
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select class="rx-med-category">
+                        <option value="Tablet" ${med.category === "Tablet" ? "selected" : ""}>Tablet</option>
+                        <option value="Syrup" ${med.category === "Syrup" ? "selected" : ""}>Syrup</option>
+                        <option value="Injection" ${med.category === "Injection" ? "selected" : ""}>Injection</option>
+                        <option value="Drops" ${med.category === "Drops" ? "selected" : ""}>Drops</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Food Timing</label>
+                    <select class="rx-med-food">
+                        <option value="Before Food" ${med.foodTiming === "Before Food" ? "selected" : ""}>Before Food</option>
+                        <option value="After Food" ${(!med.foodTiming || med.foodTiming === "After Food") ? "selected" : ""}>After Food</option>
+                        <option value="With Food" ${med.foodTiming === "With Food" ? "selected" : ""}>With Food</option>
+                        <option value="Anytime" ${med.foodTiming === "Anytime" ? "selected" : ""}>Anytime</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Stock Count</label>
+                    <input type="number" class="rx-med-stock" min="0" value="${escapeHtml(stockVal)}" placeholder="e.g. 10">
+                </div>
+                <div class="form-group">
+                    <label>Expiry Date (Optional)</label>
+                    <input type="date" class="rx-med-expiry" value="">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Dose Times</label>
+                <div class="rx-times-list">${timesHtml}</div>
+                <button type="button" class="secondary-btn" style="width:auto;padding:4px 10px;font-size:12px;margin-top:6px;" onclick="addRxRowTime(this)">+ Add Time</button>
+            </div>
+            <div class="rx-med-footer-row">
+                <label class="repeat-box" style="margin:0;font-size:13px;cursor:pointer;">
+                    <input type="checkbox" class="rx-med-repeat" ${med.repeatDaily !== false ? "checked" : ""}>
+                    <span>Repeat Daily</span>
+                </label>
+            </div>
+            <div class="form-group" style="margin-top:8px;margin-bottom:0;">
+                <label>Notes</label>
+                <input type="text" class="rx-med-notes" value="${escapeHtml(med.notes || "")}" placeholder="e.g. Take with warm water">
+            </div>
+        </div>
+    `;
+}
+
+window.openPrescriptionConfirmModal = function (extracted, ocrText, imageDataUrl, usedAI) {
+    const modal = document.getElementById("prescriptionConfirmModal");
+    if (!modal) return;
+
+    const methodBadge = document.getElementById("rxExtractMethodBadge");
+    if (methodBadge) {
+        methodBadge.innerText = usedAI ? "OCR + Gemini AI" : "Local OCR Parser";
+    }
+
+    const previewImg = document.getElementById("rxModalPreviewImg");
+    if (previewImg) {
+        previewImg.src = imageDataUrl || "";
+        previewImg.classList.toggle("hidden", !imageDataUrl);
+    }
+
+    const ocrPre = document.getElementById("rxModalOcrText");
+    if (ocrPre) ocrPre.innerText = ocrText || "(No text returned by OCR)";
+
+    const docInput = document.getElementById("rxModalDoctor");
+    const dateInput = document.getElementById("rxModalDate");
+    if (docInput) docInput.value = extracted.doctorName || "";
+    if (dateInput) dateInput.value = extracted.prescriptionDate || "";
+
+    const memberSelect = document.getElementById("rxModalFamilyMember");
+    if (memberSelect) {
+        memberSelect.innerHTML = `<option value="">👤 Self</option>`;
+        familyMembers.forEach(m => {
+            const opt = document.createElement("option");
+            opt.value = m.id;
+            opt.innerText = `${m.name} (${m.relation})`;
+            memberSelect.appendChild(opt);
+        });
+    }
+
+    const container = document.getElementById("rxModalMedicinesList");
+    if (container) {
+        const meds = extracted.medicines || [];
+        container.innerHTML = meds.map((m, i) => buildRxMedicineRowHtml(m, i)).join("");
+    }
+
+    modal.classList.remove("hidden");
+};
+
+window.closePrescriptionConfirmModal = function () {
+    const modal = document.getElementById("prescriptionConfirmModal");
+    if (modal) modal.classList.add("hidden");
+};
+
+window.addPrescriptionModalRow = function () {
+    const container = document.getElementById("rxModalMedicinesList");
+    if (!container) return;
+    const count = container.querySelectorAll(".rx-med-card").length;
+    container.insertAdjacentHTML("beforeend", buildRxMedicineRowHtml({
+        name: "", dosage: "", category: "Tablet", foodTiming: "After Food", stock: null, times: ["08:00"], repeatDaily: true, notes: ""
+    }, count));
+};
+
+window.removePrescriptionModalRow = function (btn) {
+    const card = btn.closest(".rx-med-card");
+    if (card) card.remove();
+};
+
+window.addRxRowTime = function (btn) {
+    const card = btn.closest(".rx-med-card");
+    const list = card?.querySelector(".rx-times-list");
+    if (!list) return;
+    list.insertAdjacentHTML("beforeend", `
+        <div class="rx-time-chip">
+            <input type="time" class="rx-med-time" value="20:00" required>
+            <button type="button" class="rx-remove-time-btn" onclick="removeRxRowTime(this)" title="Remove time">✕</button>
+        </div>
+    `);
+};
+
+window.removeRxRowTime = function (btn) {
+    const list = btn.closest(".rx-times-list");
+    if (!list || list.querySelectorAll(".rx-time-chip").length <= 1) {
+        showToast("Each medicine needs at least one dose time.", "warning");
+        return;
+    }
+    btn.closest(".rx-time-chip")?.remove();
+};
+
+function collectPrescriptionModalMedicines() {
+    const container = document.getElementById("rxModalMedicinesList");
+    if (!container) return { valid: false, items: [] };
+
+    const doctor = document.getElementById("rxModalDoctor")?.value.trim() || "";
+    const rxDate = document.getElementById("rxModalDate")?.value || "";
+    const memberSelect = document.getElementById("rxModalFamilyMember");
+    const familyMemberId = memberSelect ? memberSelect.value : "";
+    const familyMemberName = memberSelect && memberSelect.selectedIndex >= 0
+        ? memberSelect.options[memberSelect.selectedIndex].text
+        : "Self";
+
+    const cards = Array.from(container.querySelectorAll(".rx-med-card"));
+    const items = [];
+    let valid = true;
+
+    for (const card of cards) {
+        const included = card.querySelector(".rx-med-include")?.checked;
+        if (!included) continue;
+
+        const nameEl = card.querySelector(".rx-med-name");
+        const dosageEl = card.querySelector(".rx-med-dosage");
+        const categoryEl = card.querySelector(".rx-med-category");
+        const foodEl = card.querySelector(".rx-med-food");
+        const stockEl = card.querySelector(".rx-med-stock");
+        const expiryEl = card.querySelector(".rx-med-expiry");
+        const repeatEl = card.querySelector(".rx-med-repeat");
+        const notesEl = card.querySelector(".rx-med-notes");
+
+        nameEl?.classList.remove("input-highlight-error");
+        dosageEl?.classList.remove("input-highlight-error");
+
+        const name = nameEl?.value.trim() || "";
+        const dosage = dosageEl?.value.trim() || "";
+        if (!name) {
+            nameEl?.classList.add("input-highlight-error");
+            nameEl?.focus();
+            valid = false;
+        }
+        if (!dosage) {
+            dosageEl?.classList.add("input-highlight-error");
+            if (valid) dosageEl?.focus();
+            valid = false;
+        }
+
+        const timeValues = Array.from(card.querySelectorAll(".rx-med-time"))
+            .map(inp => inp.value.trim())
+            .filter(Boolean);
+
+        if (timeValues.length === 0) {
+            showToast(`Please add at least one dose time for "${name || "medicine"}".`, "warning");
+            valid = false;
+        }
+
+        const stockRaw = stockEl?.value.trim() || "";
+        const stock = stockRaw !== "" ? Math.max(0, parseInt(stockRaw, 10) || 0) : 0;
+
+        let notes = notesEl?.value.trim() || "";
+        const metaParts = [];
+        if (doctor) metaParts.push(`Rx: ${doctor}`);
+        if (rxDate) metaParts.push(`Date: ${rxDate}`);
+        if (metaParts.length > 0 && !notes.includes("Rx:")) {
+            notes = notes ? `${notes} (${metaParts.join(", ")})` : `Scanned Prescription (${metaParts.join(", ")})`;
+        }
+
+        items.push({
+            name,
+            dosage,
+            category: categoryEl?.value || "Tablet",
+            foodTiming: foodEl?.value || "After Food",
+            stock,
+            expiryDate: expiryEl?.value || "",
+            repeatDaily: repeatEl ? repeatEl.checked : true,
+            times: timeValues,
+            notes,
+            familyMemberId,
+            familyMemberName
+        });
+    }
+
+    return { valid, items };
+}
+
+window.populateMedicineFormFromPrescription = function () {
+    const { valid, items } = collectPrescriptionModalMedicines();
+    if (!items.length) {
+        showToast("Select at least one medicine to populate the form.", "warning");
+        return;
+    }
+    if (!valid) {
+        showToast("Please complete the highlighted required fields first.", "warning");
+        return;
+    }
+
+    const first = items[0];
+    const editIdEl = document.getElementById("editMedicineId");
+    const nameEl = document.getElementById("medicineName");
+    const dosageEl = document.getElementById("medicineDosage");
+    const categoryEl = document.getElementById("medicineCategory");
+    const foodEl = document.getElementById("medicineFoodTiming");
+    const stockEl = document.getElementById("medicineStock");
+    const expiryEl = document.getElementById("medicineExpiry");
+    const repeatEl = document.getElementById("repeatDaily");
+    const notesEl = document.getElementById("medicineNotes");
+    const memberEl = document.getElementById("medicineFamilyMember");
+    const timeInputsWrap = document.getElementById("timeInputs");
+
+    if (editIdEl) editIdEl.value = "";
+    if (nameEl) nameEl.value = first.name;
+    if (dosageEl) dosageEl.value = first.dosage;
+    if (categoryEl) categoryEl.value = first.category;
+    if (foodEl) foodEl.value = first.foodTiming;
+    if (stockEl) stockEl.value = first.stock;
+    if (expiryEl) expiryEl.value = first.expiryDate;
+    if (repeatEl) repeatEl.checked = first.repeatDaily;
+    if (notesEl) notesEl.value = first.notes;
+    if (memberEl) memberEl.value = first.familyMemberId || "";
+
+    if (timeInputsWrap) {
+        timeInputsWrap.innerHTML = "";
+        first.times.forEach(t => {
+            const input = document.createElement("input");
+            input.type = "time";
+            input.className = "medicineTime";
+            input.value = t;
+            input.required = true;
+            timeInputsWrap.appendChild(input);
+        });
+    }
+
+    window.closePrescriptionConfirmModal();
+    showPage("medicinePage");
+    const formHeading = document.querySelector("#medicinePage form");
+    if (formHeading) formHeading.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    if (items.length > 1) {
+        showToast(`Populated "${first.name}" in the form. Review and click Save Medicine. (Tip: use 'Confirm & Save Selected' to save all ${items.length}.)`, "info", 6000);
+    } else {
+        showToast(`Populated "${first.name}" in the form. Review and click Save Medicine.`, "success", 5000);
+    }
+};
+
+window.confirmAndSavePrescriptionMedicines = async function () {
+    if (!currentUser) {
+        showToast("Please sign in to save medicines.", "warning");
+        return;
+    }
+
+    const { valid, items } = collectPrescriptionModalMedicines();
+    if (!items.length) {
+        showToast("Please select at least one medicine to save.", "warning");
+        return;
+    }
+    if (!valid) {
+        showToast("Please fill in the highlighted required fields before saving.", "warning");
+        return;
+    }
+
+    const saveBtn = document.getElementById("rxModalSaveBtn");
+    if (saveBtn) saveBtn.disabled = true;
+
+    let savedCount = 0;
+    let skippedCount = 0;
+
+    try {
+        const now = new Date();
+        const currentMins = now.getHours() * 60 + now.getMinutes();
+
+        for (const item of items) {
+            const primaryTime = item.times[0];
+            const lowerName = item.name.toLowerCase();
+            const isDuplicate = medicines.some(m => {
+                const sameName = m.name.toLowerCase() === lowerName;
+                const sameMember = (m.familyMemberId || "") === (item.familyMemberId || "");
+                const sameDose = (m.dosage || "").toLowerCase() === item.dosage.toLowerCase();
+                const sameTime = m.times && m.times.some(t => t.time === primaryTime);
+                return sameName && sameMember && sameDose && sameTime;
+            });
+
+            if (isDuplicate) {
+                const allowDup = await showConfirmModal(
+                    "Duplicate Medicine Detected",
+                    `"${item.name}" (${item.dosage}) at ${primaryTime} already exists for ${item.familyMemberName}.\n\nSave another copy anyway?`
+                );
+                if (!allowDup) {
+                    skippedCount++;
+                    continue;
+                }
+            }
+
+            const times = item.times.map(tStr => {
+                const [h, m] = tStr.split(":").map(Number);
+                const doseMins = h * 60 + m;
+                return {
+                    time: tStr,
+                    taken: false,
+                    missed: false,
+                    notified: false,
+                    scheduledForTomorrow: doseMins <= currentMins
+                };
+            });
+
+            const [firstH, firstM] = primaryTime.split(":").map(Number);
+            const nextDueAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), firstH, firstM, 0, 0);
+            if (nextDueAt.getTime() <= now.getTime()) {
+                nextDueAt.setDate(nextDueAt.getDate() + 1);
+            }
+
+            await addDoc(collection(db, "users", currentUser.uid, "medicines"), {
+                name: item.name,
+                dosage: item.dosage,
+                category: item.category,
+                foodTiming: item.foodTiming,
+                stock: item.stock,
+                expiryDate: item.expiryDate,
+                repeatDaily: item.repeatDaily,
+                times,
+                notes: item.notes,
+                familyMemberId: item.familyMemberId,
+                familyMemberName: item.familyMemberName,
+                nextDueAt,
+                enabled: true,
+                createdAt: serverTimestamp()
+            });
+            savedCount++;
+        }
+
+        window.closePrescriptionConfirmModal();
+        window.clearPrescriptionScan();
+
+        if (savedCount > 0) {
+            showToast(`Saved ${savedCount} confirmed medicine(s)${skippedCount > 0 ? `, skipped ${skippedCount} duplicate(s)` : ""}! ✅`, "success", 5000);
+        } else {
+            showToast("No medicines were saved.", "info");
+        }
+    } catch (err) {
+        console.error("[PrescriptionScanner] Save error:", err);
+        showToast("Error saving prescription medicines: " + err.message, "danger");
+    } finally {
+        if (saveBtn) saveBtn.disabled = false;
+    }
+};
 
 setInterval(() => {
     updateDashboardStats();
