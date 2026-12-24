@@ -264,6 +264,93 @@ async function initFCM(user) {
 // Authentication Flow & Tab Management
 // --------------------------------------------------------------------------
 let verificationRedirectTimer = null;
+let suppressAuthObserver = false;
+
+async function sendVerificationEmailSafe(user) {
+    try {
+        const actionCodeSettings = {
+            url: `${window.location.origin}${window.location.pathname}?emailVerified=true`,
+            handleCodeInApp: false
+        };
+        await sendEmailVerification(user, actionCodeSettings);
+    } catch (verifyErr) {
+        console.warn("[Auth] ActionCodeSettings rejected, falling back to default verification email:", verifyErr);
+        // Only fallback when the continue URL/domain itself was rejected; rethrow token/rate-limit errors
+        if (
+            verifyErr?.code === "auth/unauthorized-continue-uri" ||
+            verifyErr?.code === "auth/invalid-continue-uri" ||
+            verifyErr?.code === "auth/missing-continue-uri"
+        ) {
+            await sendEmailVerification(user);
+        } else {
+            throw verifyErr;
+        }
+    }
+}
+
+window.resendVerificationEmail = async function () {
+    const email = document.getElementById("authEmail")?.value.trim() || "";
+    const password = document.getElementById("authPassword")?.value.trim() || "";
+    const msg = document.getElementById("authMessage");
+
+    if (!email || !password) {
+        if (msg) {
+            msg.style.color = "var(--warning-color)";
+            msg.innerText = "Enter your email and password, then click 'Resend Verification Email'.";
+        }
+        showToast("Enter your email and password first.", "warning");
+        return;
+    }
+
+    setAuthLoading(true);
+    suppressAuthObserver = true;
+    try {
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        await userCredential.user.reload();
+
+        if (userCredential.user.emailVerified) {
+            suppressAuthObserver = false;
+            showToast("Your email is already verified! Logging you in...", "success");
+            // Trigger normal login flow
+            const userRef = doc(db, "users", userCredential.user.uid);
+            const userSnap = await getDoc(userRef);
+            if (!userSnap.exists()) {
+                await createUserDocument(userCredential.user, "");
+            }
+            window.location.reload();
+            return;
+        }
+
+        await sendVerificationEmailSafe(userCredential.user);
+        await signOut(auth);
+
+        const successText = "Verification email resent! Please check your inbox and spam/junk folder.";
+        if (msg) {
+            msg.style.color = "var(--success-color)";
+            msg.innerText = successText;
+        }
+        showToast(successText, "success", 6000);
+    } catch (error) {
+        console.error("[resendVerificationEmail] Error:", error);
+        if (auth.currentUser) {
+            try { await signOut(auth); } catch (e) { }
+        }
+        let errText = error.message;
+        if (error.code === "auth/too-many-requests") {
+            errText = "Too many verification emails sent recently. Please wait a few minutes and check your spam/junk folder.";
+        } else if (error.code === "auth/invalid-credential" || error.code === "auth/wrong-password") {
+            errText = "Incorrect password for this account. Use 'Forgot Password?' if needed.";
+        }
+        if (msg) {
+            msg.style.color = "var(--danger-color)";
+            msg.innerText = errText;
+        }
+        showToast(errText, "danger", 5000);
+    } finally {
+        suppressAuthObserver = false;
+        setAuthLoading(false);
+    }
+};
 
 function clearAuthFormFields() {
     const form = document.getElementById("authForm");
@@ -395,36 +482,61 @@ async function handleSignup() {
     }
 
     setAuthLoading(true);
+    suppressAuthObserver = true;
+    let createdUser = null;
     try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        await createUserDocument(userCredential.user, name);
+        createdUser = userCredential.user;
 
-        // Include continue URL back to this app when allowed by Firebase Authorized Domains
+        // Send verification email IMMEDIATELY while the new user token is guaranteed fresh
+        // (prevents onAuthStateChanged from signing out mid-signup and aborting verification)
+        let emailSent = false;
+        let emailError = null;
         try {
-            const actionCodeSettings = {
-                url: `${window.location.origin}${window.location.pathname}?emailVerified=true`,
-                handleCodeInApp: false
-            };
-            await sendEmailVerification(userCredential.user, actionCodeSettings);
+            await sendVerificationEmailSafe(createdUser);
+            emailSent = true;
         } catch (verifyErr) {
-            console.warn("[Signup] ActionCodeSettings fallback to default verification email:", verifyErr);
-            await sendEmailVerification(userCredential.user);
+            emailError = verifyErr;
+            console.error("[Signup] sendEmailVerification failed:", verifyErr);
         }
+
+        // Save user profile document after triggering email verification
+        await createUserDocument(createdUser, name);
 
         await signOut(auth);
 
         clearAuthFormFields();
-        const successText = "Account created! Verification email sent. Please verify your email, then log in.";
-        msg.style.color = "var(--success-color)";
-        msg.innerText = successText;
-        showToast("Verification email sent! Please verify before login.", "success");
-        window.switchAuthTab("login", true);
-        msg.style.color = "var(--success-color)";
-        msg.innerText = successText;
+        if (emailSent) {
+            const successText = "Account created! Verification email sent. Please check your inbox (and spam/junk folder), then log in.";
+            window.switchAuthTab("login", true);
+            msg.style.color = "var(--success-color)";
+            msg.innerText = successText;
+            showToast("Verification email sent! Check inbox & spam folder.", "success", 6000);
+        } else {
+            window.switchAuthTab("login", true);
+            const failNote = emailError?.code === "auth/too-many-requests"
+                ? "Account created, but too many emails were requested. Wait a few minutes and use 'Resend Verification Email'."
+                : `Account created, but we couldn't send the verification email (${emailError?.code || emailError?.message}). Sign in below to resend it.`;
+            msg.style.color = "var(--warning-color)";
+            msg.innerHTML = `${escapeHtml(failNote)} <button type="button" class="text-link" style="display:inline;margin-left:4px;" onclick="resendVerificationEmail()">Resend Verification Email</button>`;
+            showToast("Account created — please resend verification email.", "warning", 6000);
+        }
     } catch (error) {
+        if (auth.currentUser) {
+            try { await signOut(auth); } catch (e) { }
+        }
         msg.style.color = "var(--danger-color)";
-        msg.innerText = error.message;
+        if (error.code === "auth/email-already-in-use") {
+            msg.innerHTML = `This email is already registered. <button type="button" class="text-link" style="display:inline;margin:0 4px;" onclick="switchAuthTab('login', true); document.getElementById('authMessage').innerText='Enter your password to log in or resend the verification email.';">Go to Login</button> (you can log in or resend verification there).`;
+        } else if (error.code === "auth/invalid-email") {
+            msg.innerText = "Please enter a valid email address.";
+        } else if (error.code === "auth/weak-password") {
+            msg.innerText = "Password is too weak. Use at least 6 characters.";
+        } else {
+            msg.innerText = error.message;
+        }
     } finally {
+        suppressAuthObserver = false;
         setAuthLoading(false);
     }
 }
@@ -486,9 +598,11 @@ async function handleLogin() {
         await userCredential.user.reload();
 
         if (!userCredential.user.emailVerified) {
+            suppressAuthObserver = true;
             await signOut(auth);
+            suppressAuthObserver = false;
             msg.style.color = "var(--danger-color)";
-            msg.innerText = "Please verify your email address before logging in.";
+            msg.innerHTML = `Please verify your email address before logging in (check inbox &amp; spam folder).<br><button type="button" class="text-link" style="margin-top:6px;" onclick="resendVerificationEmail()">📩 Resend Verification Email</button>`;
             showToast("Please verify your email first.", "warning");
             return;
         }
@@ -625,6 +739,9 @@ window.regenerateCaregiverCode = async function () {
 // Auth State Observer
 // --------------------------------------------------------------------------
 onAuthStateChanged(auth, async (user) => {
+    if (suppressAuthObserver) {
+        return;
+    }
     if (user) {
         currentUser = user;
         await user.reload();
