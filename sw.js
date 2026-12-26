@@ -1,5 +1,5 @@
 // MediCare Service Worker - PWA Offline Shell & Push Notifications
-const CACHE_NAME = "medicare-cache-v17";
+const CACHE_NAME = "medicare-cache-v18";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -99,11 +99,13 @@ self.addEventListener("push", event => {
   }
 
   const title = data.notification?.title || data.title || "💊 MediCare Reminder";
+  const notifId = data.data?.medicineId || data.data?.appointmentId || Date.now();
   const options = {
     body: data.notification?.body || data.body || "You have a new healthcare notification.",
     icon: "./icons/icon-192.png",
     badge: "./icons/icon-192.png",
-    tag: data.data?.type || "medicare-reminder",
+    tag: `${data.data?.type || "medicare-reminder"}_${notifId}`,
+    silent: false,
     renotify: true,
     requireInteraction: true,
     vibrate: [500, 200, 500, 200, 500, 200, 800],

@@ -44,16 +44,48 @@ async function sendToUserDevices(db, userId, deviceTokens, notification, data, b
   const message = {
     tokens: rawTokens,
     notification,
-    data
+    data,
+    android: {
+      priority: "high",
+      notification: {
+        sound: "default",
+        defaultVibrateTimings: true,
+        notificationPriority: "PRIORITY_MAX"
+      }
+    },
+    apns: {
+      headers: { "apns-priority": "10" },
+      payload: {
+        aps: {
+          sound: "default"
+        }
+      }
+    },
+    webpush: {
+      headers: {
+        Urgency: "high",
+        TTL: "300"
+      },
+      notification: {
+        title: notification.title,
+        body: notification.body,
+        silent: false,
+        requireInteraction: true,
+        renotify: true,
+        tag: `${data.type || "medicare-reminder"}_${data.medicineId || data.appointmentId || Date.now()}`,
+        vibrate: [500, 200, 500, 200, 500, 200, 800]
+      }
+    }
   };
 
-  // FCM requires webpush.fcmOptions.link to be a full HTTPS URL
+  // FCM requires full HTTPS URLs for webpush icons and fcmOptions.link
   const relativePath = data.url || "/";
   if (baseUrl && baseUrl.startsWith("https://")) {
-    message.webpush = {
-      fcmOptions: {
-        link: `${baseUrl.replace(/\/$/, "")}${relativePath}`
-      }
+    const cleanBase = baseUrl.replace(/\/$/, "");
+    message.webpush.notification.icon = `${cleanBase}/icons/icon-192.png`;
+    message.webpush.notification.badge = `${cleanBase}/icons/icon-192.png`;
+    message.webpush.fcmOptions = {
+      link: `${cleanBase}${relativePath}`
     };
   }
 
@@ -127,18 +159,21 @@ module.exports = async function handler(req, res) {
   let pushesSent = 0;
 
   try {
-    const usersSnap = await db.collection("users").get();
+    // Query only registered devices (saves Firestore reads on Spark free plan)
+    const devicesSnap = await db.collectionGroup("devices").get();
+    const devicesByUser = new Map();
 
-    for (const userDoc of usersSnap.docs) {
-      const userId = userDoc.id;
+    devicesSnap.forEach((devDoc) => {
+      const token = devDoc.data()?.token;
+      const userRef = devDoc.ref.parent?.parent;
+      if (!token || !userRef) return;
+      const uid = userRef.id;
+      if (!devicesByUser.has(uid)) devicesByUser.set(uid, []);
+      devicesByUser.get(uid).push({ deviceId: devDoc.id, token });
+    });
+
+    for (const [userId, deviceTokens] of devicesByUser.entries()) {
       usersChecked++;
-
-      const devicesSnap = await db.collection("users").doc(userId).collection("devices").get();
-      const deviceTokens = [];
-      devicesSnap.forEach((devDoc) => {
-        const token = devDoc.data()?.token;
-        if (token) deviceTokens.push({ deviceId: devDoc.id, token });
-      });
 
       if (deviceTokens.length === 0) continue;
 
