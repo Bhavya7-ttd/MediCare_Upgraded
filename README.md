@@ -32,6 +32,17 @@ Open `http://localhost:3000` (or `http://localhost:8000`) in Google Chrome / mod
 
 `callGemini()` automatically picks the best available model for the key, enforces a 20-second request timeout, and falls back across up to 4 models on `404`/`429`/`5xx` errors.
 
+### Production Deployment Setup (Vercel Free Closed-App Push Reminders):
+For closed-app phone push notifications on Firebase's free Spark plan, MediCare includes a Vercel serverless endpoint (`api/send-reminders.js`) that checks due medicines and 1-hour-before appointments and dispatches FCM pushes to registered devices:
+
+1. In **Firebase Console → Project Settings → Service accounts**, click **Generate new private key** and copy the JSON.
+2. In **Vercel → Project Settings → Environment Variables**, add:
+   - `FIREBASE_SERVICE_ACCOUNT_JSON` = the full JSON content of the service account key
+   - `CRON_SECRET` = any strong random secret string
+   - `TZ_OFFSET_MINUTES` = `330` *(optional; defaults to `330` for IST / `Asia/Kolkata`)*
+3. Set up a free 1-minute HTTP job on [cron-job.org](https://cron-job.org) pointing to:
+   `https://your-app.vercel.app/api/send-reminders?secret=YOUR_CRON_SECRET`
+
 *(Optional: for Twilio SMS fallback on Emergency SOS, see `.env.example` and deploy `functions/`.)*
 
 

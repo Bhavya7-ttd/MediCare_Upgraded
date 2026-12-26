@@ -1,5 +1,5 @@
 // MediCare Service Worker - PWA Offline Shell & Push Notifications
-const CACHE_NAME = "medicare-cache-v15";
+const CACHE_NAME = "medicare-cache-v16";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -121,13 +121,14 @@ self.addEventListener("notificationclick", event => {
 
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(windowClients => {
+      const targetUrl = event.notification.data?.url || "./";
       for (let client of windowClients) {
         if (client.url.startsWith(self.location.origin) && "focus" in client) {
           return client.focus();
         }
       }
       if (clients.openWindow) {
-        return clients.openWindow("./");
+        return clients.openWindow(targetUrl);
       }
     })
   );

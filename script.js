@@ -306,7 +306,7 @@ async function initFCM(user) {
 
         const messaging = getMessaging(app);
         const options = {
-            vapidKey: "BEl62iUYgUivxIkv69yViEuiC2PEc0Rt2hN5P5qW4x-7lWp-2b7k2c6"
+            vapidKey: "BGXuWsS0_tgs7GDo2Ut0lt9t_b99PqVzXjBN6Sr24Xm7MPWU6QSMIu_U5KAMqkcUq942FsH2lPcPVS9VQZ9LNt4"
         };
         if (swRegistration) options.serviceWorkerRegistration = swRegistration;
 
