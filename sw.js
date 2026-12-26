@@ -1,5 +1,5 @@
 // MediCare Service Worker - PWA Offline Shell & Push Notifications
-const CACHE_NAME = "medicare-cache-v18";
+const CACHE_NAME = "medicare-cache-v19";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",

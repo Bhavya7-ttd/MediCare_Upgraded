@@ -122,17 +122,27 @@ let missedDosesChartInstance = null;
 // --------------------------------------------------------------------------
 // Non-Blocking Toast Notification System (Replaces alert())
 // --------------------------------------------------------------------------
-window.showToast = function (message, type = "info", duration = 3500) {
+window.showToast = function (message, type = "info", duration = 3500, allowHtml = false) {
     const container = document.getElementById("toastContainer");
     if (!container) return;
 
     const toast = document.createElement("div");
     toast.className = `toast toast-${type}`;
-    toast.innerHTML = `
-        <span>${message}</span>
-        <button onclick="this.parentElement.remove()" style="background:none;border:none;color:inherit;cursor:pointer;font-size:16px;padding:0;margin:0;width:auto;">✕</button>
-    `;
 
+    const span = document.createElement("span");
+    if (allowHtml) {
+        span.innerHTML = message;
+    } else {
+        span.textContent = String(message ?? "");
+    }
+
+    const closeBtn = document.createElement("button");
+    closeBtn.textContent = "✕";
+    closeBtn.style.cssText = "background:none;border:none;color:inherit;cursor:pointer;font-size:16px;padding:0;margin:0;width:auto;";
+    closeBtn.addEventListener("click", () => toast.remove());
+
+    toast.appendChild(span);
+    toast.appendChild(closeBtn);
     container.appendChild(toast);
 
     setTimeout(() => {
@@ -140,6 +150,15 @@ window.showToast = function (message, type = "info", duration = 3500) {
         setTimeout(() => toast.remove(), 200);
     }, duration);
 };
+
+function safeMediaUrl(rawUrl) {
+    const url = String(rawUrl || "").trim();
+    if (!url) return "";
+    if (url.startsWith("https://") || url.startsWith("http://") || url.startsWith("data:image/")) {
+        return url;
+    }
+    return "";
+}
 
 // --------------------------------------------------------------------------
 // Accessible Confirmation Modal (Replaces confirm())
@@ -210,7 +229,8 @@ function showSWUpdateToast() {
     showToast(
         `⚡ New version available! <button onclick="window.location.reload()" style="background:#fff; color:#111; border:none; padding:4px 10px; border-radius:4px; margin-left:8px; cursor:pointer; font-weight:bold;">Refresh</button>`,
         "info",
-        10000
+        10000,
+        true
     );
 }
 
@@ -1643,24 +1663,54 @@ window.triggerSOS = async function () {
         playSOSSiren();
         showToast("🚨 Emergency SOS Alert Triggered!", "danger", 6000);
     } catch (err) {
-        // Fallback local Firestore write if Functions backend is offline
+        // Fallback: log alert in Firestore AND send closed-app push via Vercel /api/send-sos
         const emergencyPhone = document.getElementById("emergencyPhone")?.value || currentUserData?.emergencyContactPhone || "";
         const emergencyName = currentUserData?.emergencyContactName || "Emergency Contact";
+        const patientName = currentUserData?.name || "Patient";
 
-        await addDoc(collection(db, "users", currentUser.uid, "caregiverAlerts"), {
+        const alertDocRef = await addDoc(collection(db, "users", currentUser.uid, "caregiverAlerts"), {
             patientId: currentUser.uid,
-            patientName: currentUserData?.name || "Patient",
+            patientName,
             type: "SOS",
-            message: `🚨 Emergency SOS triggered by ${currentUserData?.name || "Patient"}`,
+            message: `🚨 Emergency SOS triggered by ${patientName}`,
             emergencyContactName: emergencyName,
             emergencyContactPhone: emergencyPhone,
             status: "ACTIVE",
             createdAt: serverTimestamp()
         });
+
+        let pushSentCount = 0;
+        let pushNote = "Active alert logged for caregivers with the app open.";
+        try {
+            const idToken = await currentUser.getIdToken();
+            const sosRes = await fetch("/api/send-sos", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${idToken}`
+                },
+                body: JSON.stringify({
+                    patientName,
+                    emergencyContactPhone: emergencyPhone,
+                    alertId: alertDocRef.id
+                })
+            });
+            if (sosRes.ok) {
+                const sosJson = await sosRes.json();
+                pushSentCount = sosJson.pushSentCount || 0;
+                pushNote = pushSentCount > 0
+                    ? `Push alert delivered to ${pushSentCount} caregiver device(s).`
+                    : "Alert logged (no caregiver push devices registered yet).";
+            }
+        } catch (pushErr) {
+            console.warn("[triggerSOS] Vercel SOS push fallback notice:", pushErr);
+        }
+
         statusBox.innerHTML = `
             <div class="alert-card sos-alert sos-active">
-                <h3>🚨 SOS Alert Logged & Broadcast to Caregivers</h3>
-                <p>Status: <b>Active Alert Sent to Authorized Caregivers</b></p>
+                <h3>🚨 SOS Alert Broadcast to Caregivers</h3>
+                <p>Status: <b>${escapeHtml(pushNote)}</b></p>
+                <p style="font-size:12px;margin-top:6px;">For life-threatening emergencies, call <b>108 / 911</b> directly.</p>
             </div>
         `;
         playSOSSiren();
@@ -1754,18 +1804,34 @@ function listenCaregiverRequests() {
 
         container.innerHTML = "";
         pending.forEach(req => {
-            container.innerHTML += `
-                <div class="medicine-card" style="display:flex;justify-content:space-between;align-items:center;">
-                    <div>
-                        <h3>👨‍⚕ Caregiver Request: ${req.caregiverName}</h3>
-                        <p style="font-size:13px;color:var(--text-secondary);">${req.caregiverEmail}</p>
-                    </div>
-                    <div>
-                        <button class="primary-btn" style="width:auto;padding:6px 14px;" onclick="approveCaregiverRequest('${req.caregiverId}', '${req.caregiverName}')">Approve ✅</button>
-                        <button class="delete-btn" style="width:auto;padding:6px 14px;margin-left:6px;" onclick="rejectCaregiverRequest('${req.caregiverId}')">Reject ❌</button>
-                    </div>
-                </div>
+            const card = document.createElement("div");
+            card.className = "medicine-card";
+            card.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+
+            const info = document.createElement("div");
+            info.innerHTML = `
+                <h3>👨‍⚕ Caregiver Request: ${escapeHtml(req.caregiverName)}</h3>
+                <p style="font-size:13px;color:var(--text-secondary);">${escapeHtml(req.caregiverEmail)}</p>
             `;
+
+            const actions = document.createElement("div");
+            const approveBtn = document.createElement("button");
+            approveBtn.className = "primary-btn";
+            approveBtn.style.cssText = "width:auto;padding:6px 14px;";
+            approveBtn.textContent = "Approve ✅";
+            approveBtn.addEventListener("click", () => approveCaregiverRequest(req.caregiverId, req.caregiverName));
+
+            const rejectBtn = document.createElement("button");
+            rejectBtn.className = "delete-btn";
+            rejectBtn.style.cssText = "width:auto;padding:6px 14px;margin-left:6px;";
+            rejectBtn.textContent = "Reject ❌";
+            rejectBtn.addEventListener("click", () => rejectCaregiverRequest(req.caregiverId));
+
+            actions.appendChild(approveBtn);
+            actions.appendChild(rejectBtn);
+            card.appendChild(info);
+            card.appendChild(actions);
+            container.appendChild(card);
         });
     });
 }
@@ -1827,15 +1893,25 @@ function listenAuthorizedCaregivers() {
         container.innerHTML = "";
         snapshot.forEach(docSnap => {
             const cg = docSnap.data();
-            container.innerHTML += `
-                <div class="medicine-card" style="display:flex;justify-content:space-between;align-items:center;">
-                    <div>
-                        <h3>👨‍⚕ ${cg.caregiverName || "Authorized Caregiver"}</h3>
-                        <span class="badge badge-success">Approved ✅</span>
-                    </div>
-                    <button class="delete-btn" style="width:auto;padding:6px 14px;" onclick="revokeCaregiverAccess('${cg.caregiverId}')">Revoke Access</button>
-                </div>
+            const card = document.createElement("div");
+            card.className = "medicine-card";
+            card.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+
+            const info = document.createElement("div");
+            info.innerHTML = `
+                <h3>👨‍⚕ ${escapeHtml(cg.caregiverName || "Authorized Caregiver")}</h3>
+                <span class="badge badge-success">Approved ✅</span>
             `;
+
+            const revokeBtn = document.createElement("button");
+            revokeBtn.className = "delete-btn";
+            revokeBtn.style.cssText = "width:auto;padding:6px 14px;";
+            revokeBtn.textContent = "Revoke Access";
+            revokeBtn.addEventListener("click", () => revokeCaregiverAccess(cg.caregiverId));
+
+            card.appendChild(info);
+            card.appendChild(revokeBtn);
+            container.appendChild(card);
         });
     });
 }
@@ -1953,7 +2029,12 @@ async function loadLinkedPatients() {
             const patientName = p.patientName || "Patient";
             currentPatientIds.add(patientId);
 
-            list.innerHTML += `<button class="secondary-btn" style="width:auto;margin:4px;" onclick="viewPatient('${patientId}', '${patientName.replace(/'/g, "\\'")}')">👤 View ${patientName}</button>`;
+            const viewBtn = document.createElement("button");
+            viewBtn.className = "secondary-btn";
+            viewBtn.style.cssText = "width:auto;margin:4px;";
+            viewBtn.textContent = `👤 View ${patientName}`;
+            viewBtn.addEventListener("click", () => viewPatient(patientId, patientName));
+            list.appendChild(viewBtn);
 
             // Attach realtime alert listener for this linked patient if not already listening
             if (!linkedPatientAlertUnsubscribers[patientId]) {
@@ -2109,7 +2190,7 @@ function renderCaregiverViewAlerts(alerts, patientId, patientName) {
     if (!list) return;
 
     if (!alerts || alerts.length === 0) {
-        list.innerHTML = `<div class="medicine-card"><p class="empty-text" style="margin:0;">No alerts for ${patientName} yet.</p></div>`;
+        list.innerHTML = `<div class="medicine-card"><p class="empty-text" style="margin:0;">No alerts for ${escapeHtml(patientName)} yet.</p></div>`;
         return;
     }
 
@@ -2117,16 +2198,19 @@ function renderCaregiverViewAlerts(alerts, patientId, patientName) {
     alerts.forEach(a => {
         const status = (a.status || "ACTIVE").toUpperCase();
         const time = a.createdAt?.toDate ? a.createdAt.toDate().toLocaleString() : "Just now";
+        const safePid = escapeHtml(patientId);
+        const safeAid = escapeHtml(a.id);
 
         const ackButton = status === "ACTIVE"
-            ? `<button class="primary-btn" style="width:auto;padding:6px 14px;font-size:13px;background:var(--warning-color);" onclick="acknowledgeAlert('${patientId}','${a.id}')">Acknowledge Alert</button>`
+            ? `<button class="primary-btn" style="width:auto;padding:6px 14px;font-size:13px;background:var(--warning-color);" onclick="acknowledgeAlert('${safePid}','${safeAid}')">Acknowledge Alert</button>`
             : "";
         const resolveButton = status === "ACKNOWLEDGED"
-            ? `<button class="primary-btn" style="width:auto;padding:6px 14px;font-size:13px;background:var(--success-color);" onclick="resolveAlert('${patientId}','${a.id}')">Mark Resolved</button>`
+            ? `<button class="primary-btn" style="width:auto;padding:6px 14px;font-size:13px;background:var(--success-color);" onclick="resolveAlert('${safePid}','${safeAid}')">Mark Resolved</button>`
             : "";
 
+        const safePhone = escapeHtml(a.emergencyContactPhone || "");
         const callAction = a.emergencyContactPhone && a.emergencyContactPhone !== "Not set"
-            ? `<a href="tel:${a.emergencyContactPhone}" class="secondary-btn" style="width:auto;padding:6px 14px;font-size:13px;display:inline-block;text-decoration:none;margin-right:6px;">📞 Call ${a.emergencyContactPhone}</a>`
+            ? `<a href="tel:${safePhone}" class="secondary-btn" style="width:auto;padding:6px 14px;font-size:13px;display:inline-block;text-decoration:none;margin-right:6px;">📞 Call ${safePhone}</a>`
             : "";
 
         if (a.type === "SOS") {
@@ -2136,10 +2220,10 @@ function renderCaregiverViewAlerts(alerts, patientId, patientName) {
                         <h3>🚨 EMERGENCY SOS</h3>
                         ${alertStatusBadge(status)}
                     </div>
-                    <p><b>Patient:</b> ${a.patientName || patientName}</p>
-                    <p><b>Time:</b> ${time}</p>
-                    <p style="margin:6px 0;">${a.message || "Emergency SOS triggered"}</p>
-                    ${a.emergencyContactPhone ? `<p style="font-size:13px;color:var(--text-secondary);"><b>Emergency Contact:</b> ${a.emergencyContactName || ""} (${a.emergencyContactPhone})</p>` : ""}
+                    <p><b>Patient:</b> ${escapeHtml(a.patientName || patientName)}</p>
+                    <p><b>Time:</b> ${escapeHtml(time)}</p>
+                    <p style="margin:6px 0;">${escapeHtml(a.message || "Emergency SOS triggered")}</p>
+                    ${a.emergencyContactPhone ? `<p style="font-size:13px;color:var(--text-secondary);"><b>Emergency Contact:</b> ${escapeHtml(a.emergencyContactName || "")} (${safePhone})</p>` : ""}
                     <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
                         ${callAction}
                         ${ackButton}
@@ -2151,12 +2235,12 @@ function renderCaregiverViewAlerts(alerts, patientId, patientName) {
             html += `
                 <div class="alert-card" style="margin-bottom:12px;padding:14px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <h3>⚠️ ${a.type === "MISSED_DOSE" ? "Missed Dose" : (a.message || "Alert")}</h3>
+                        <h3>⚠️ ${a.type === "MISSED_DOSE" ? "Missed Dose" : escapeHtml(a.message || "Alert")}</h3>
                         ${alertStatusBadge(status)}
                     </div>
-                    <p><b>Patient:</b> ${a.patientName || patientName}</p>
-                    <p><b>Time:</b> ${time}</p>
-                    <p style="margin:6px 0;">${a.message}</p>
+                    <p><b>Patient:</b> ${escapeHtml(a.patientName || patientName)}</p>
+                    <p><b>Time:</b> ${escapeHtml(time)}</p>
+                    <p style="margin:6px 0;">${escapeHtml(a.message)}</p>
                     <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
                         ${ackButton}
                         ${resolveButton}
@@ -2208,8 +2292,8 @@ function displayCaregiverAlerts() {
         list.innerHTML += `
             <div class="alert-card ${a.type === 'SOS' ? 'sos-alert' : ''}">
                 <h3>${a.type === 'SOS' ? '🚨 EMERGENCY SOS' : '⚠️ Missed Dose Alert'}</h3>
-                <p>${a.message}</p>
-                <small>${a.createdAt?.toDate ? a.createdAt.toDate().toLocaleString() : 'Just now'}</small>
+                <p>${escapeHtml(a.message)}</p>
+                <small>${escapeHtml(a.createdAt?.toDate ? a.createdAt.toDate().toLocaleString() : 'Just now')}</small>
             </div>
         `;
     });
@@ -2249,7 +2333,7 @@ function renderAIChats() {
 
         const aiDiv = document.createElement("div");
         aiDiv.className = "chat-bubble assistant-bubble";
-        aiDiv.innerHTML = chat.answer.replace(/\n/g, "<br>");
+        aiDiv.innerHTML = escapeHtml(chat.answer || "").replace(/\n/g, "<br>");
 
         historyBox.appendChild(userDiv);
         historyBox.appendChild(aiDiv);
@@ -2805,12 +2889,13 @@ async function loadPrescriptions() {
         list.innerHTML = "";
         snap.forEach(d => {
             const p = d.data();
+            const safeImgUrl = safeMediaUrl(p.fileUrl);
             list.innerHTML += `
                 <div class="medicine-card">
                     <h3>📄 ${escapeHtml(p.medicine)}</h3>
                     <p><b>Doctor:</b> ${escapeHtml(p.doctor)} | <b>Date:</b> ${escapeHtml(p.date)}</p>
                     ${p.notes ? `<p><b>Notes:</b> ${escapeHtml(p.notes)}</p>` : ""}
-                    ${p.fileUrl ? `<img src="${escapeHtml(p.fileUrl)}" style="max-width:100%;max-height:200px;margin-top:10px;border-radius:8px;">` : ""}
+                    ${safeImgUrl ? `<img src="${escapeHtml(safeImgUrl)}" style="max-width:100%;max-height:200px;margin-top:10px;border-radius:8px;">` : ""}
                 </div>
             `;
         });
@@ -2858,7 +2943,7 @@ function displayHistory() {
     historyItems.forEach(h => {
         list.innerHTML += `
             <div class="history-card">
-                <span>${h.status} <b>${h.medicineName}</b> at ${formatTime(h.time)}</span>
+                <span>${escapeHtml(h.status)} <b>${escapeHtml(h.medicineName)}</b> at ${escapeHtml(formatTime(h.time))}</span>
             </div>
         `;
     });
