@@ -267,9 +267,24 @@ let verificationRedirectTimer = null;
 let suppressAuthObserver = false;
 
 async function sendVerificationEmailSafe(user) {
-    // Use default Firebase verification email (no external actionCodeSettings URL)
-    // to match the previously working behavior and avoid domain/spam filtering issues.
-    await sendEmailVerification(user);
+    try {
+        const actionCodeSettings = {
+            url: `${window.location.origin}${window.location.pathname}?emailVerified=true`,
+            handleCodeInApp: false
+        };
+        await sendEmailVerification(user, actionCodeSettings);
+    } catch (verifyErr) {
+        if (
+            verifyErr?.code === "auth/unauthorized-continue-uri" ||
+            verifyErr?.code === "auth/invalid-continue-uri" ||
+            verifyErr?.code === "auth/missing-continue-uri"
+        ) {
+            console.warn("[Auth] Continue URL not in Authorized Domains, using default verification email:", verifyErr.code);
+            await sendEmailVerification(user);
+        } else {
+            throw verifyErr;
+        }
+    }
     console.log("[Auth] Verification email request accepted by Firebase.");
 }
 
@@ -532,7 +547,15 @@ async function handleEmailVerificationRedirect() {
     const oobCode = params.get("oobCode");
     const emailVerifiedFlag = params.get("emailVerified");
 
+    // If Customize Action URL points to this app, forward non-verifyEmail actions
+    // (like password reset) to Firebase's hosted action handler so they keep working.
+    if (mode && mode !== "verifyEmail" && oobCode) {
+        window.location.replace(`https://medicare-5011c.firebaseapp.com/__/auth/action${window.location.search}`);
+        return;
+    }
+
     if (mode === "verifyEmail" && oobCode) {
+        suppressAuthObserver = true;
         const msg = document.getElementById("authMessage");
         try {
             await applyActionCode(auth, oobCode);
@@ -540,9 +563,9 @@ async function handleEmailVerificationRedirect() {
             if (auth.currentUser) {
                 await signOut(auth);
             }
-            const successMsg = "Account Verification Successful! Redirecting to login...";
-            showToast("Account Verification Successful! Please log in.", "success", 5000);
-            redirectToLoginPage(successMsg, "var(--success-color)", 2000);
+            const successMsg = "Account Verification Successful! Please log in with your email and password.";
+            showToast("Account Verification Successful! Redirecting to Login...", "success", 6000);
+            redirectToLoginPage(successMsg, "var(--success-color)", 100);
         } catch (err) {
             window.history.replaceState({}, document.title, window.location.pathname);
             const errMsg = "Verification link is invalid or expired. Please try logging in or request a new link.";
@@ -551,15 +574,22 @@ async function handleEmailVerificationRedirect() {
                 msg.innerText = errMsg;
             }
             showToast(errMsg, "danger", 5000);
+        } finally {
+            suppressAuthObserver = false;
         }
     } else if (emailVerifiedFlag === "true") {
-        window.history.replaceState({}, document.title, window.location.pathname);
-        if (auth.currentUser) {
-            await signOut(auth);
+        suppressAuthObserver = true;
+        try {
+            window.history.replaceState({}, document.title, window.location.pathname);
+            if (auth.currentUser) {
+                await signOut(auth);
+            }
+            const successMsg = "Account Verification Successful! Please log in with your email and password.";
+            showToast("Account Verification Successful! Redirecting to Login...", "success", 6000);
+            redirectToLoginPage(successMsg, "var(--success-color)", 100);
+        } finally {
+            suppressAuthObserver = false;
         }
-        const successMsg = "Account Verification Successful! Redirecting to login...";
-        showToast("Account Verification Successful! Please log in.", "success", 5000);
-        redirectToLoginPage(successMsg, "var(--success-color)", 2000);
     }
 }
 
