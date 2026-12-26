@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235b5ce2'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E%F0%9F%92%8A%3C/text%3E%3C/svg%3E">
     <meta name="theme-color" content="#5b5ce2">
     <!-- Chart.js for Analytics -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -161,6 +162,11 @@
                         onclick="addPrescriptionModalRow()">+ Add Medicine</button>
                 </div>
                 <div id="rxModalMedicinesList"></div>
+
+                <label class="repeat-box" style="margin-top:8px;font-size:13px;cursor:pointer;">
+                    <input type="checkbox" id="rxModalArchiveCheckbox" style="width:auto;margin:0;">
+                    <span>Also save this prescription photo to Health Tools → Prescription Archive</span>
+                </label>
             </div>
 
             <div class="modal-actions rx-modal-actions">

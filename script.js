@@ -14,7 +14,8 @@ import {
     sendEmailVerification,
     applyActionCode,
     GoogleAuthProvider,
-    signInWithPopup
+    signInWithPopup,
+    deleteUser
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 import {
@@ -1156,11 +1157,11 @@ function displayMedicines() {
             <div class="medicine-card">
                 <div class="medicine-header">
                     <div>
-                        <h3>${m.name} ${m.dosage ? `<small style="font-size:14px;color:var(--text-secondary);">(${m.dosage})</small>` : ""}</h3>
-                        <span class="badge">${m.category}</span>
-                        <span class="badge">Food: ${m.foodTiming || "After Food"}</span>
-                        <span class="badge ${m.stock <= 3 ? "badge-danger" : ""}">Stock: ${m.stock}</span>
-                        <span class="badge">For: ${m.familyMemberName || "Self"}</span>
+                        <h3>${escapeHtml(m.name)} ${m.dosage ? `<small style="font-size:14px;color:var(--text-secondary);">(${escapeHtml(m.dosage)})</small>` : ""}</h3>
+                        <span class="badge">${escapeHtml(m.category)}</span>
+                        <span class="badge">Food: ${escapeHtml(m.foodTiming || "After Food")}</span>
+                        <span class="badge ${m.stock <= 3 ? "badge-danger" : ""}">Stock: ${escapeHtml(m.stock)}</span>
+                        <span class="badge">For: ${escapeHtml(m.familyMemberName || "Self")}</span>
                     </div>
                     <div>
                         <button class="secondary-btn" style="width:auto;padding:6px 12px;font-size:13px;" onclick="editMedicine('${m.id}')">Edit</button>
@@ -1168,7 +1169,7 @@ function displayMedicines() {
                         <button class="delete-btn" style="width:auto;padding:6px 12px;font-size:13px;" onclick="deleteMedicine('${m.id}')">Delete</button>
                     </div>
                 </div>
-                ${m.notes ? `<p style="font-size:13px;color:var(--text-secondary);margin-bottom:8px;">📝 Notes: ${m.notes}</p>` : ""}
+                ${m.notes ? `<p style="font-size:13px;color:var(--text-secondary);margin-bottom:8px;">📝 Notes: ${escapeHtml(m.notes)}</p>` : ""}
                 ${dosesHtml}
             </div>
         `;
@@ -1333,8 +1334,8 @@ function displayFamilyMembers() {
         list.innerHTML += `
             <div class="medicine-card" style="display:flex;justify-content:space-between;align-items:center;">
                 <div>
-                    <h3>👤 ${m.name}</h3>
-                    <span class="badge">${m.relation}</span>
+                    <h3>👤 ${escapeHtml(m.name)}</h3>
+                    <span class="badge">${escapeHtml(m.relation)}</span>
                 </div>
                 <button class="delete-btn" style="width:auto;padding:6px 14px;" onclick="deleteFamilyMember('${m.id}')">Delete</button>
             </div>
@@ -1419,12 +1420,12 @@ function displayAppointments() {
         list.innerHTML += `
             <div class="appointment-card">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
-                    <h3 style="margin:0;">🩺 ${app.doctor}</h3>
+                    <h3 style="margin:0;">🩺 ${escapeHtml(app.doctor)}</h3>
                     ${reminderBadge}
                 </div>
-                <p><b>Hospital:</b> ${app.hospital || "General Practice"}</p>
-                <p><b>Date & Time:</b> ${app.date} at ${formatTime(app.time)}</p>
-                ${app.notes ? `<p><b>Notes:</b> ${app.notes}</p>` : ""}
+                <p><b>Hospital:</b> ${escapeHtml(app.hospital || "General Practice")}</p>
+                <p><b>Date & Time:</b> ${escapeHtml(app.date)} at ${formatTime(app.time)}</p>
+                ${app.notes ? `<p><b>Notes:</b> ${escapeHtml(app.notes)}</p>` : ""}
                 <button class="delete-btn" style="width:auto;" onclick="deleteAppointment('${app.id}')">Cancel Appointment</button>
             </div>
         `;
@@ -1486,10 +1487,10 @@ function displayDoctors() {
         list.innerHTML += `
             <div class="doctor-card" style="display:flex;justify-content:space-between;align-items:center;">
                 <div>
-                    <h3>👨‍⚕ ${d.name}</h3>
-                    <p><b>Specialization:</b> ${d.specialization}</p>
-                    <p><b>Clinic:</b> ${d.hospital}</p>
-                    <a href="tel:${d.contact}" class="badge badge-success" style="text-decoration:none;display:inline-block;margin-top:6px;">📞 Call ${d.contact}</a>
+                    <h3>👨‍⚕ ${escapeHtml(d.name)}</h3>
+                    <p><b>Specialization:</b> ${escapeHtml(d.specialization)}</p>
+                    <p><b>Clinic:</b> ${escapeHtml(d.hospital)}</p>
+                    <a href="tel:${escapeHtml(d.contact)}" class="badge badge-success" style="text-decoration:none;display:inline-block;margin-top:6px;">📞 Call ${escapeHtml(d.contact)}</a>
                 </div>
                 <button class="delete-btn" style="width:auto;" onclick="deleteDoctor('${d.id}')">Delete</button>
             </div>
@@ -1796,6 +1797,10 @@ window.confirmDeleteAccount = async function () {
     const confirmed = await showConfirmModal("PERMANENT ACCOUNT DELETION", "Are you sure you want to PERMANENTLY delete your account and all data? This action CANNOT be undone!");
     if (!confirmed) return;
 
+    if (!currentUser) return;
+    const uid = currentUser.uid;
+    const userToDelete = currentUser;
+
     showToast("Deleting all user data and account...", "warning", 5000);
     try {
         const deleteCall = httpsCallable(functions, "deleteUserAccountAndData");
@@ -1803,7 +1808,32 @@ window.confirmDeleteAccount = async function () {
         await signOut(auth);
         showToast("Account and all associated data deleted permanently.", "info", 5000);
     } catch (e) {
-        showToast("Account deletion failed: " + e.message, "danger");
+        console.warn("[confirmDeleteAccount] Cloud Function failed, trying client-side fallback:", e);
+        try {
+            const subcollections = [
+                "medicines", "appointments", "history", "familyMembers", "doctors",
+                "prescriptions", "emergencyContact", "caregiverAlerts", "caregiverRequests",
+                "aiChats", "devices"
+            ];
+            for (const sub of subcollections) {
+                try {
+                    const snap = await getDocs(collection(db, "users", uid, sub));
+                    await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+                } catch (subErr) {
+                    console.warn(`[confirmDeleteAccount] Skipping subcollection ${sub}:`, subErr.message);
+                }
+            }
+            await deleteDoc(doc(db, "users", uid));
+            await deleteUser(userToDelete);
+            showToast("Account and all associated data deleted permanently.", "info", 5000);
+        } catch (fallbackErr) {
+            console.error("[confirmDeleteAccount] Client fallback failed:", fallbackErr);
+            if (fallbackErr.code === "auth/requires-recent-login") {
+                showToast("For security, please sign out and sign in again before deleting your account.", "warning", 6000);
+            } else {
+                showToast("Account deletion failed: " + (fallbackErr.message || e.message), "danger", 6000);
+            }
+        }
     }
 };
 
@@ -1934,18 +1964,60 @@ window.viewPatient = async function (patientId, name) {
 
     try {
         const medsSnap = await getDocs(collection(db, "users", patientId, "medicines"));
-        let html = `<h3>Patient Profile: ${name}</h3>`;
+        let takenCount = 0, pendingCount = 0, missedCount = 0;
+        const medCards = [];
+
+        medsSnap.forEach(d => {
+            const m = d.data();
+            let medTaken = 0, medTotal = 0;
+            if (Array.isArray(m.times)) {
+                m.times.forEach(t => {
+                    medTotal++;
+                    if (t.taken) {
+                        takenCount++;
+                        medTaken++;
+                    } else if (t.missed || (!t.scheduledForTomorrow && isMissed(t.time))) {
+                        missedCount++;
+                    } else {
+                        pendingCount++;
+                    }
+                });
+            }
+            const lowStockBadge = (Number(m.stock) <= 3)
+                ? `<span class="badge badge-danger">Low Stock: ${escapeHtml(m.stock)}</span>`
+                : `<span class="badge">Stock: ${escapeHtml(m.stock)}</span>`;
+            medCards.push(`
+                <div class="medicine-card">
+                    <h3>${escapeHtml(m.name)} ${m.dosage ? `<small style="color:var(--text-secondary);">(${escapeHtml(m.dosage)})</small>` : ""}</h3>
+                    <p style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                        <span class="badge">${escapeHtml(m.category)}</span>
+                        ${lowStockBadge}
+                        <span class="badge badge-success">Taken Today: ${medTaken}/${medTotal}</span>
+                    </p>
+                </div>
+            `);
+        });
+
+        const totalDoses = takenCount + pendingCount + missedCount;
+        const adherencePct = totalDoses > 0 ? Math.round((takenCount / totalDoses) * 100) : 0;
+
+        let html = `<h3>Patient Profile: ${escapeHtml(name)}</h3>`;
         if (medsSnap.empty) {
             html += `<p class="empty-text">No active medicines logged for this patient.</p>`;
         } else {
-            medsSnap.forEach(d => {
-                const m = d.data();
-                html += `<div class="medicine-card"><h3>${m.name}</h3><p>Category: ${m.category} | Stock: ${m.stock}</p></div>`;
-            });
+            html += `
+                <div class="stats-container" style="margin:12px 0;">
+                    <div class="stat-card"><h3>Today's Adherence</h3><p>${adherencePct}%</p></div>
+                    <div class="stat-card"><h3>Taken</h3><p>${takenCount}</p></div>
+                    <div class="stat-card"><h3>Pending</h3><p>${pendingCount}</p></div>
+                    <div class="stat-card"><h3>Missed</h3><p>${missedCount}</p></div>
+                </div>
+                ${medCards.join("")}
+            `;
         }
         if (container) container.innerHTML = html;
     } catch (e) {
-        if (container) container.innerHTML = `<p class="empty-text">Could not fetch patient details: ${e.message}</p>`;
+        if (container) container.innerHTML = `<p class="empty-text">Could not fetch patient details: ${escapeHtml(e.message)}</p>`;
     }
 
     // Now fetch and render alerts feed
@@ -2669,10 +2741,10 @@ async function loadPrescriptions() {
             const p = d.data();
             list.innerHTML += `
                 <div class="medicine-card">
-                    <h3>📄 ${p.medicine}</h3>
-                    <p><b>Doctor:</b> ${p.doctor} | <b>Date:</b> ${p.date}</p>
-                    ${p.notes ? `<p><b>Notes:</b> ${p.notes}</p>` : ""}
-                    ${p.fileUrl ? `<img src="${p.fileUrl}" style="max-width:100%;max-height:200px;margin-top:10px;border-radius:8px;">` : ""}
+                    <h3>📄 ${escapeHtml(p.medicine)}</h3>
+                    <p><b>Doctor:</b> ${escapeHtml(p.doctor)} | <b>Date:</b> ${escapeHtml(p.date)}</p>
+                    ${p.notes ? `<p><b>Notes:</b> ${escapeHtml(p.notes)}</p>` : ""}
+                    ${p.fileUrl ? `<img src="${escapeHtml(p.fileUrl)}" style="max-width:100%;max-height:200px;margin-top:10px;border-radius:8px;">` : ""}
                 </div>
             `;
         });
@@ -5213,6 +5285,40 @@ window.confirmAndSavePrescriptionMedicines = async function () {
             });
             savedCount++;
         }
+
+        // Optional: archive scanned prescription photo to Health Tools → Prescription Archive
+        const shouldArchive = document.getElementById("rxModalArchiveCheckbox")?.checked;
+        if (shouldArchive && rxScanState.file) {
+            try {
+                let fileUrl = "";
+                try {
+                    const sRef = storageRef(storage, `prescriptions/${currentUser.uid}/${Date.now()}_${rxScanState.file.name || "scan.jpg"}`);
+                    const snap = await uploadBytes(sRef, rxScanState.file);
+                    fileUrl = await getDownloadURL(snap.ref);
+                } catch (stErr) {
+                    console.warn("[PrescriptionScanner] Storage upload fallback to data URL:", stErr);
+                    fileUrl = rxScanState.dataUrl || "";
+                }
+                const doctor = document.getElementById("rxModalDoctor")?.value.trim() || "Unknown Doctor";
+                const rxDate = document.getElementById("rxModalDate")?.value || new Date().toISOString().slice(0, 10);
+                const medNames = items.map(i => `${i.name} (${i.dosage})`).join(", ");
+                await addDoc(collection(db, "users", currentUser.uid, "prescriptions"), {
+                    doctor,
+                    medicine: medNames || "Scanned Prescription",
+                    date: rxDate,
+                    notes: "Archived automatically from Prescription Scanner (OCR + AI)",
+                    fileUrl,
+                    createdAt: serverTimestamp()
+                });
+                loadPrescriptions();
+            } catch (archErr) {
+                console.warn("[PrescriptionScanner] Could not archive prescription:", archErr);
+                showToast("Medicines saved, but archiving the photo failed.", "warning", 5000);
+            }
+        }
+
+        const archiveBox = document.getElementById("rxModalArchiveCheckbox");
+        if (archiveBox) archiveBox.checked = false;
 
         window.closePrescriptionConfirmModal();
         window.clearPrescriptionScan();

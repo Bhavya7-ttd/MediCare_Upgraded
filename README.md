@@ -26,33 +26,13 @@ Open `http://localhost:3000` (or `http://localhost:8000`) in Google Chrome / mod
 
 ---
 
-## 🔑 Environment Variables & Secrets Setup
+## 🔑 Gemini AI Configuration (Per-User Key)
 
-> 🔒 **Security Requirement**: The Gemini API key is kept strictly **server-side only** inside Cloud Functions (`functions/index.js`). **NEVER** put the key in any client-side file.
+> 🔒 **Privacy Note**: MediCare uses **per-user Google Gemini API keys**. Each user pastes their own key inside the **AI Assistant** tab. The key is stored only in that user's browser (`localStorage` under `medicare_gemini_key`) and sent directly to Google's Gemini API — never saved to Firestore or committed to source control.
 
-### Local Development Setup (Firebase Emulator):
-1. Create a local secret file inside the `functions/` directory named `functions/.secret.local`:
-   ```bash
-   # functions/.secret.local
-   GEMINI_API_KEY=your_gemini_api_key_here
-   ```
-   *(Note: `functions/.secret.local` is listed in `.gitignore` so your API key will never be committed to source control).*
-2. Start the Firebase Functions emulator:
-   ```bash
-   firebase emulators:start --only functions
-   ```
-3. When running on `localhost` or `127.0.0.1`, `script.js` automatically connects to the local emulator via `connectFunctionsEmulator(functions, "localhost", 5001)`.
+`callGemini()` automatically picks the best available model for the key, enforces a 20-second request timeout, and falls back across up to 4 models on `404`/`429`/`5xx` errors.
 
-### Production Deployment Setup:
-1. Set the production secret in Firebase Secret Manager:
-   ```bash
-   firebase functions:secrets:set GEMINI_API_KEY
-   ```
-   *(Enter your Gemini API key when prompted).*
-2. Deploy functions to production:
-   ```bash
-   firebase deploy --only functions
-   ```
+*(Optional: for Twilio SMS fallback on Emergency SOS, see `.env.example` and deploy `functions/`.)*
 
 
 ## 🛡️ Firestore Security Rules & Patient Approval Flow
@@ -99,7 +79,7 @@ firebase deploy --only functions
 
 - **Frontend**: HTML5, Vanilla CSS3 (Custom Design System & Dark Mode), JavaScript (ES Modules).
 - **Backend & Database**: Firebase Authentication, Cloud Firestore (Realtime NoSQL Database).
-- **AI & ML**: Google Gemini API (`gemini-3.6-flash`) for automated healthcare assistance.
+- **AI & OCR**: Google Gemini API (per-user key with multi-model fallback) and Tesseract.js v5 (client-side prescription OCR).
 - **PWA**: Web App Manifest & Cache API Service Worker.
 
 ---
@@ -110,7 +90,9 @@ firebase deploy --only functions
 - [x] **PWA Installability**: Install app icon directly from browser bar; offline shell cached via `sw.js`.
 - [x] **Firebase Cloud Messaging (FCM)**: Push notification permission request and foreground/background push dispatch for medicines and appointments with daily repeat support.
 - [x] **Emergency SOS**: Emergency SOS broadcast sends real-time alert document, triggers caregiver FCM push, and optional Twilio SMS fallback.
-- [x] **Gemini API Backend Proxy**: `askGemini` Cloud Function handles AI queries securely off the browser with key kept in environment secrets.
+- [x] **Authentication**: Email/password login with email verification redirect handling, resend verification button, and **Continue with Google** Sign-In.
+- [x] **Account Deletion**: Calls Cloud Function `deleteUserAccountAndData` with automatic client-side fallback (`deleteUser` + Firestore cleanup).
+- [x] **Gemini AI Key Setup**: Per-user key stored in browser `localStorage` with multi-model fallback and timeout handling.
 - [x] **Firestore Security Rules & Patient Approval**: Strictly scoped rules requiring explicit patient approval before granting caregiver data access.
 
 ### Phase 2: UI/UX Redesign
@@ -128,6 +110,9 @@ firebase deploy --only functions
 - [x] **AI Assistant**: Real-time chat interface with Firestore message history (`aiChats`), disclaimer banner, emergency query guardrails.
 - [x] **Health Tools**: BMI calculator with category badges (`Underweight`, `Normal`, `Overweight`, `Obese`), prescription image/PDF upload archive (Firebase Storage + base64 fallback), water intake reminder.
 - [x] **Health Report**: Clean printable / PDF export report window with complete patient medication profile.
+- [x] **Prescription Scanner (OCR + AI)**: Upload or capture a prescription photo, extract details using Tesseract.js + Gemini AI (with local parser fallback), verify/edit inside a confirmation modal, optionally archive the photo, and populate the Medicines form or save selected medicines.
+- [x] **Appointments & 1-Hour Reminders**: In-app reminder alerts 1 hour before each appointment with chime, browser notification, toast, speech announcement, and Notification Center log.
+- [x] **Caregiver Adherence Summary**: Caregivers can view today's adherence %, Taken/Pending/Missed counts, low-stock badges, and live SOS/missed-dose alerts.
 - [x] **Notification Center**: Past alerts log with date filters (All Time, Today, Past 7 Days).
 
 ---
@@ -169,7 +154,6 @@ Firebase App Check protects your backend resources (Cloud Functions, Firestore, 
    self.FIREBASE_APPCHECK_EXECUTION_TIME = true;
    ```
    Add the generated debug token in Firebase Console under **App Check -> Apps -> Manage Debug Tokens**.
->>>>>>> adb239b (Enhance MediCare application with Firebase backend, security rules, Cloud Functions, and test suites)
 
 ---
 
