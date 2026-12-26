@@ -1315,7 +1315,8 @@ window.addAppointment = async function (e) {
         document.getElementById("appointmentDate").value = "";
         document.getElementById("appointmentTime").value = "";
         document.getElementById("appointmentNotes").value = "";
-        showToast("Doctor appointment scheduled! 📅", "success");
+        showToast("Doctor appointment scheduled! 📅 (Reminder set 1 hour before)", "success");
+        setTimeout(() => checkAppointmentReminders(), 1000);
     } catch (err) {
         showToast(err.message, "danger");
     }
@@ -1341,9 +1342,15 @@ function displayAppointments() {
 
     list.innerHTML = "";
     appointments.forEach(app => {
+        const reminderBadge = app.notified
+            ? `<span class="badge badge-success" style="margin-bottom:8px;display:inline-block;">✅ 1-hr Reminder Sent</span>`
+            : `<span class="badge" style="margin-bottom:8px;display:inline-block;">🔔 Reminder: 1 hr before</span>`;
         list.innerHTML += `
             <div class="appointment-card">
-                <h3>🩺 ${app.doctor}</h3>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                    <h3 style="margin:0;">🩺 ${app.doctor}</h3>
+                    ${reminderBadge}
+                </div>
                 <p><b>Hospital:</b> ${app.hospital || "General Practice"}</p>
                 <p><b>Date & Time:</b> ${app.date} at ${formatTime(app.time)}</p>
                 ${app.notes ? `<p><b>Notes:</b> ${app.notes}</p>` : ""}
@@ -4099,11 +4106,77 @@ function playReminderChime() {
 }
 
 const alertedDoseKeys = new Set();
+const alertedAppointmentKeys = new Set();
+
+window.checkAppointmentReminders = async function (now = new Date()) {
+    if (!currentUser || appointments.length === 0) return;
+
+    for (const app of appointments) {
+        if (app.notified || !app.date || !app.time) continue;
+
+        const dateParts = String(app.date).split("-").map(Number);
+        const timeParts = String(app.time).split(":").map(Number);
+        if (dateParts.length !== 3 || timeParts.length < 2 || dateParts.some(isNaN) || timeParts.some(isNaN)) {
+            continue;
+        }
+
+        const appDateTime = new Date(dateParts[0], dateParts[1] - 1, dateParts[2], timeParts[0], timeParts[1], 0, 0);
+        const msUntil = appDateTime.getTime() - now.getTime();
+        const key = `${app.id}_${app.date}_${app.time}`;
+
+        // Trigger once when appointment is within the next 1 hour (and not already passed)
+        if (msUntil > 0 && msUntil <= 60 * 60 * 1000 && !alertedAppointmentKeys.has(key)) {
+            alertedAppointmentKeys.add(key);
+
+            const minsLeft = Math.max(1, Math.round(msUntil / 60000));
+            const where = app.hospital ? ` at ${app.hospital}` : "";
+            const title = "🩺 Upcoming Appointment Reminder";
+            const body = `Appointment with ${app.doctor}${where} in ${minsLeft} min (${formatTime(app.time)}).`;
+
+            playReminderChime();
+
+            const badge = document.getElementById("notificationBadge");
+            if (badge) {
+                const count = parseInt(badge.innerText || "0", 10) + 1;
+                badge.innerText = count.toString();
+                badge.classList.remove("hidden");
+            }
+
+            if ("Notification" in window && Notification.permission === "granted") {
+                try {
+                    new Notification(title, {
+                        body,
+                        icon: "https://cdn-icons-png.flaticon.com/512/2966/2966489.png"
+                    });
+                } catch (nErr) {
+                    console.warn("Appointment notification notice:", nErr);
+                }
+            }
+
+            addNotificationLog(`Appointment: ${body}`);
+            showToast(`🩺 ${body}`, "warning", 10000);
+            speakReminderText(`Reminder: you have an appointment with ${app.doctor}${where} in ${minsLeft} minutes.`);
+
+            try {
+                await updateDoc(doc(db, "users", currentUser.uid, "appointments", app.id), {
+                    notified: true
+                });
+                app.notified = true;
+            } catch (e) {
+                console.warn("[AppointmentReminder] Could not mark notified:", e);
+            }
+        }
+    }
+};
 
 window.checkInAppReminders = async function () {
-    if (!currentUser || medicines.length === 0) return;
+    if (!currentUser) return;
     const now = new Date();
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+
+    await checkAppointmentReminders(now);
+
+    if (medicines.length === 0) return;
     console.log(`[ReminderChecker] Checked ${medicines.length} medicines at ${now.toLocaleTimeString()} (${timeZone})`);
 
     for (const med of medicines) {
