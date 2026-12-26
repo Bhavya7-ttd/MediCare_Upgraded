@@ -36,21 +36,28 @@ function parseLocalDateTimeMs(dateStr, timeStr, tzOffsetMinutes) {
   return utcMs - tzOffsetMinutes * 60 * 1000;
 }
 
-async function sendToUserDevices(db, userId, deviceTokens, notification, data) {
+async function sendToUserDevices(db, userId, deviceTokens, notification, data, baseUrl) {
   if (!deviceTokens.length) return 0;
 
   const messaging = admin.messaging();
   const rawTokens = deviceTokens.map((d) => d.token);
-  const response = await messaging.sendEachForMulticast({
+  const message = {
     tokens: rawTokens,
     notification,
-    data,
-    webpush: {
+    data
+  };
+
+  // FCM requires webpush.fcmOptions.link to be a full HTTPS URL
+  const relativePath = data.url || "/";
+  if (baseUrl && baseUrl.startsWith("https://")) {
+    message.webpush = {
       fcmOptions: {
-        link: data.url || "/"
+        link: `${baseUrl.replace(/\/$/, "")}${relativePath}`
       }
-    }
-  });
+    };
+  }
+
+  const response = await messaging.sendEachForMulticast(message);
 
   // Clean up expired/unregistered device tokens
   const cleanupTasks = [];
@@ -107,6 +114,12 @@ module.exports = async function handler(req, res) {
     process.env.TZ_OFFSET_MINUTES !== undefined
       ? Number(process.env.TZ_OFFSET_MINUTES)
       : 330;
+
+  const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+  const baseUrl =
+    process.env.APP_URL ||
+    (host && forwardedProto === "https" ? `https://${host}` : host && !host.startsWith("localhost") ? `https://${host}` : "");
 
   let usersChecked = 0;
   let medicinesProcessed = 0;
@@ -186,7 +199,8 @@ module.exports = async function handler(req, res) {
             type: "MEDICINE_REMINDER",
             medicineId: claimedMed.id,
             url: "/?page=medicinePage"
-          }
+          },
+          baseUrl
         );
       }
 
@@ -237,7 +251,8 @@ module.exports = async function handler(req, res) {
             type: "APPOINTMENT_REMINDER",
             appointmentId: claimedApp.id,
             url: "/?page=appointmentPage"
-          }
+          },
+          baseUrl
         );
       }
     }
