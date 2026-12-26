@@ -4281,34 +4281,77 @@ Output ONLY valid JSON matching this exact structure:
 // --------------------------------------------------------------------------
 // SECTION C: REMINDERS (In-App Checker, Web Audio, Spoken Reminders)
 // --------------------------------------------------------------------------
-function playReminderChime() {
+let activeReminderAudioCtx = null;
+let activeReminderCloseTimer = null;
+let reminderAlarmTimers = [];
+
+function stopChimeAudio() {
+    if (activeReminderCloseTimer) {
+        clearTimeout(activeReminderCloseTimer);
+        activeReminderCloseTimer = null;
+    }
+    if (activeReminderAudioCtx) {
+        try { activeReminderAudioCtx.close(); } catch (e) { }
+        activeReminderAudioCtx = null;
+    }
+}
+
+function stopReminderChime() {
+    reminderAlarmTimers.forEach(t => clearTimeout(t));
+    reminderAlarmTimers = [];
+    stopChimeAudio();
+}
+
+function playReminderChime(cycles = 3) {
     try {
+        stopChimeAudio();
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
+
+        // Trigger phone vibration alongside sound where supported
+        if (typeof navigator.vibrate === "function") {
+            try { navigator.vibrate([400, 150, 400, 150, 500]); } catch (e) { }
+        }
+
         const ctx = new AudioCtx();
+        activeReminderAudioCtx = ctx;
+        if (ctx.state === "suspended") {
+            ctx.resume().catch(() => { });
+        }
+
         const now = ctx.currentTime;
+        const notes = [
+            { freq: 783.99, offset: 0.00, dur: 0.22 }, // G5
+            { freq: 987.77, offset: 0.20, dur: 0.22 }, // B5
+            { freq: 1174.66, offset: 0.40, dur: 0.34 } // D6
+        ];
+        const cycleGap = 0.95;
 
-        const osc1 = ctx.createOscillator();
-        const gain1 = ctx.createGain();
-        osc1.type = "sine";
-        osc1.frequency.setValueAtTime(659.25, now); // E5
-        gain1.gain.setValueAtTime(0.3, now);
-        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-        osc1.connect(gain1);
-        gain1.connect(ctx.destination);
-        osc1.start(now);
-        osc1.stop(now + 0.5);
+        for (let c = 0; c < cycles; c++) {
+            const base = now + c * cycleGap;
+            for (const n of notes) {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(n.freq, base + n.offset);
+                gain.gain.setValueAtTime(0.001, base + n.offset);
+                gain.gain.linearRampToValueAtTime(0.65, base + n.offset + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, base + n.offset + n.dur);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(base + n.offset);
+                osc.stop(base + n.offset + n.dur + 0.02);
+            }
+        }
 
-        const osc2 = ctx.createOscillator();
-        const gain2 = ctx.createGain();
-        osc2.type = "sine";
-        osc2.frequency.setValueAtTime(880.00, now + 0.25); // A5
-        gain2.gain.setValueAtTime(0.3, now + 0.25);
-        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
-        osc2.connect(gain2);
-        gain2.connect(ctx.destination);
-        osc2.start(now + 0.25);
-        osc2.stop(now + 0.85);
+        const totalMs = Math.ceil((cycles * cycleGap + 0.5) * 1000);
+        activeReminderCloseTimer = setTimeout(() => {
+            if (activeReminderAudioCtx === ctx) {
+                try { ctx.close(); } catch (e) { }
+                activeReminderAudioCtx = null;
+            }
+            activeReminderCloseTimer = null;
+        }, totalMs);
     } catch (e) {
         console.warn("Audio chime notice:", e);
     }
@@ -4342,7 +4385,7 @@ window.checkAppointmentReminders = async function (now = new Date()) {
             const title = "🩺 Upcoming Appointment Reminder";
             const body = `Appointment with ${app.doctor}${where} in ${minsLeft} min (${formatTime(app.time)}).`;
 
-            playReminderChime();
+            playReminderChime(3);
 
             const badge = document.getElementById("notificationBadge");
             if (badge) {
@@ -4355,7 +4398,12 @@ window.checkAppointmentReminders = async function (now = new Date()) {
                 try {
                     new Notification(title, {
                         body,
-                        icon: "https://cdn-icons-png.flaticon.com/512/2966/2966489.png"
+                        icon: "./icons/icon-192.png",
+                        badge: "./icons/icon-192.png",
+                        tag: `appointment_${app.id}`,
+                        renotify: true,
+                        requireInteraction: true,
+                        vibrate: [500, 200, 500, 200, 500]
                     });
                 } catch (nErr) {
                     console.warn("Appointment notification notice:", nErr);
@@ -4403,7 +4451,7 @@ window.checkInAppReminders = async function () {
             if (diffMs >= 0 && diffMs <= 15 * 60 * 1000 && !alertedDoseKeys.has(key)) {
                 alertedDoseKeys.add(key);
 
-                playReminderChime();
+                playReminderChime(3);
 
                 const badge = document.getElementById("notificationBadge");
                 if (badge) {
@@ -4416,7 +4464,12 @@ window.checkInAppReminders = async function () {
                     try {
                         new Notification("💊 MediCare Medicine Reminder", {
                             body: `Time to take ${med.name} (${med.dosage || '1 dose'}) for ${med.familyMemberName || 'Self'}.`,
-                            icon: "https://cdn-icons-png.flaticon.com/512/2966/2966489.png"
+                            icon: "./icons/icon-192.png",
+                            badge: "./icons/icon-192.png",
+                            tag: `med_${med.id}_${idx}`,
+                            renotify: true,
+                            requireInteraction: true,
+                            vibrate: [500, 200, 500, 200, 800]
                         });
                     } catch (nErr) { console.warn("Browser notification notice:", nErr); }
                 }
@@ -4444,25 +4497,40 @@ window.checkInAppReminders = async function () {
                     }
                 }
 
-                // Speak immediately upon dose due dialog trigger
-                speakReminderText(spokenText);
-
-                // Setup 1-minute repeat once if not confirmed
+                // Speak shortly after the chime starts so both are heard clearly
                 clearSpeechRepeatTimer();
                 currentAlertedDoseKey = key;
-                repeatSpeechTimeout = setTimeout(() => {
-                    if (currentAlertedDoseKey === key && speechSettings.enabled) {
-                        speakReminderText(`Reminder: ${userName}, please take your ${medName}.`);
+                const initialSpeakTimer = setTimeout(() => {
+                    if (currentAlertedDoseKey === key) {
+                        speakReminderText(spokenText);
                     }
-                    repeatSpeechTimeout = null;
-                    currentAlertedDoseKey = null;
-                }, 60000);
+                }, 2600);
+                reminderAlarmTimers.push(initialSpeakTimer);
+
+                // Repeat ring + spoken reminder at 15s and 35s if user hasn't responded yet
+                [15000, 35000].forEach(delay => {
+                    const t = setTimeout(() => {
+                        if (currentAlertedDoseKey === key) {
+                            playReminderChime(2);
+                            if (speechSettings.enabled) {
+                                const speakAgain = setTimeout(() => {
+                                    if (currentAlertedDoseKey === key) {
+                                        speakReminderText(`Reminder: ${userName}, please take your ${medName}.`);
+                                    }
+                                }, 2000);
+                                reminderAlarmTimers.push(speakAgain);
+                            }
+                        }
+                    }, delay);
+                    reminderAlarmTimers.push(t);
+                });
 
                 const choice = await showConfirmModal(
                     "⏰ Medicine Dose Due!",
                     `It is time to take ${med.name} (${med.dosage || '1 dose'}).\nScheduled: ${formatTime(dose.time)} for ${med.familyMemberName || 'Self'}.\n\nClick 'Confirm' to Mark Taken or 'Cancel' to Snooze 10m.`
                 );
 
+                stopReminderChime();
                 clearSpeechRepeatTimer();
 
                 if (choice) {
