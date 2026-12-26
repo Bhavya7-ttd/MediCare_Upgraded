@@ -12,7 +12,9 @@ import {
     signOut,
     onAuthStateChanged,
     sendEmailVerification,
-    applyActionCode
+    applyActionCode,
+    GoogleAuthProvider,
+    signInWithPopup
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 import {
@@ -636,6 +638,45 @@ async function handleLogin() {
     }
 }
 
+window.signInWithGoogle = async function () {
+    const msg = document.getElementById("authMessage");
+    const googleBtn = document.getElementById("googleSignInBtn");
+    if (msg) msg.innerText = "";
+
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    if (googleBtn) googleBtn.disabled = true;
+    try {
+        const result = await signInWithPopup(auth, provider);
+        await createUserDocument(result.user, result.user.displayName || "");
+        clearAuthFormFields();
+        showToast(`Welcome, ${result.user.displayName || "User"}! Signed in with Google.`, "success");
+    } catch (error) {
+        console.error("[GoogleSignIn] Error:", error);
+        if (error.code === "auth/popup-closed-by-user" || error.code === "auth/cancelled-popup-request") {
+            return;
+        }
+        let errText = error.message;
+        if (error.code === "auth/popup-blocked") {
+            errText = "Popup was blocked by your browser. Please allow popups for this site and try again.";
+        } else if (error.code === "auth/unauthorized-domain") {
+            errText = "This domain is not authorized in Firebase Console. Add it under Authentication → Settings → Authorized domains.";
+        } else if (error.code === "auth/operation-not-allowed") {
+            errText = "Google Sign-In is not enabled yet. Enable Google under Firebase Console → Authentication → Sign-in method.";
+        } else if (error.code === "auth/account-exists-with-different-credential") {
+            errText = "An account already exists with this email using a different sign-in method. Please log in with Email & Password.";
+        }
+        if (msg) {
+            msg.style.color = "var(--danger-color)";
+            msg.innerText = errText;
+        }
+        showToast(errText, "danger", 6000);
+    } finally {
+        if (googleBtn) googleBtn.disabled = false;
+    }
+};
+
 function setAuthLoading(isLoading) {
     const btn = document.getElementById("authSubmitBtn");
     const text = btn.querySelector(".btn-text");
@@ -697,7 +738,7 @@ async function createUserDocument(user, nameValue) {
         const userSnap = await getDoc(userRef);
         if (!userSnap.exists()) {
             await setDoc(userRef, {
-                name: nameValue || user.email.split("@")[0],
+                name: nameValue || user.displayName || user.email.split("@")[0],
                 email: user.email,
                 caregiverCode: generateCaregiverCode(),
                 createdAt: serverTimestamp(),
