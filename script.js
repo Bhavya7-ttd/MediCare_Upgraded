@@ -2168,10 +2168,15 @@ window.pickBestGeminiModel = function (models) {
     return (models && models.length > 0) ? models[0].name : "";
 };
 
-window.getActiveModel = async function (apiKey = null, forceRefresh = false, excludeModel = null) {
+window.getActiveModel = async function (apiKey = null, forceRefresh = false, excludeModels = null) {
     const key = apiKey || localStorage.getItem("medicare_gemini_key");
+    const excludedList = Array.isArray(excludeModels)
+        ? excludeModels
+        : (excludeModels ? [excludeModels] : []);
+    const isExcluded = (name) => excludedList.some(ex => name === ex || name.endsWith(ex) || ex.endsWith(name));
+
     const override = document.getElementById("geminiModelOverride")?.value;
-    if (!forceRefresh && override && override !== "auto" && override !== excludeModel) {
+    if (!forceRefresh && override && override !== "auto" && !isExcluded(override)) {
         const txt = document.getElementById("geminiActiveModelText");
         if (txt) txt.innerText = `Active Model: ${override.replace('models/', '')} (Manual)`;
         return override;
@@ -2180,15 +2185,19 @@ window.getActiveModel = async function (apiKey = null, forceRefresh = false, exc
     let cached = localStorage.getItem("medicare_gemini_model");
     let cachedTime = localStorage.getItem("medicare_gemini_model_time");
     let now = Date.now();
-    let shouldFetch = forceRefresh || !cached || (excludeModel && (cached === excludeModel || cached.endsWith(excludeModel))) || !cachedTime || (now - parseInt(cachedTime) > 24 * 60 * 60 * 1000);
+    let shouldFetch = forceRefresh || !cached || isExcluded(cached) || !cachedTime || (now - parseInt(cachedTime) > 24 * 60 * 60 * 1000);
 
     if (shouldFetch && key) {
         let modelsList = await window.getAvailableGeminiModels(key);
-        if (excludeModel) {
-            modelsList = modelsList.filter(m => m.name !== excludeModel && !m.name.endsWith(excludeModel));
+        if (excludedList.length > 0) {
+            modelsList = modelsList.filter(m => !isExcluded(m.name));
         }
         cached = window.pickBestGeminiModel(modelsList);
-        if (cached) {
+        if (cached && excludedList.length === 0) {
+            localStorage.setItem("medicare_gemini_model", cached);
+            localStorage.setItem("medicare_gemini_model_time", now.toString());
+        } else if (cached) {
+            // Update cached working model on fallback once it succeeds (done in callGemini)
             localStorage.setItem("medicare_gemini_model", cached);
             localStorage.setItem("medicare_gemini_model_time", now.toString());
         }
@@ -2225,9 +2234,16 @@ window.callGemini = async function (prompt, options = {}) {
         throw new Error("Add your Gemini key to enable AI.");
     }
 
+    const excludedModels = Array.isArray(options.excludedModels)
+        ? [...options.excludedModels]
+        : (options.excludeModel ? [options.excludeModel] : []);
+    const attempt = options.attempt || 0;
+    const maxAttempts = options.maxAttempts || 4;
+    const timeoutMs = options.timeoutMs || 20000;
+
     let modelName;
     try {
-        modelName = await window.getActiveModel(apiKey, options.forceRefresh || false, options.excludeModel || null);
+        modelName = await window.getActiveModel(apiKey, options.forceRefresh || attempt > 0, excludedModels);
     } catch (e) {
         throw new Error("Failed to select AI model. Check your API key.");
     }
@@ -2257,6 +2273,9 @@ window.callGemini = async function (prompt, options = {}) {
         payload.system_instruction = { parts: [{ text: options.systemInstruction }] };
     }
 
+    const controller = new AbortController();
+    const timerId = setTimeout(() => controller.abort(), timeoutMs);
+
     try {
         const response = await fetch(url, {
             method: "POST",
@@ -2264,19 +2283,23 @@ window.callGemini = async function (prompt, options = {}) {
                 "Content-Type": "application/json",
                 "x-goog-api-key": apiKey
             },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(payload),
+            signal: controller.signal
         });
+        clearTimeout(timerId);
 
         if (!response.ok) {
             const status = response.status;
-            // If 404 or >= 500 (e.g. 500, 503 service unavailable / overloaded), fallback to next best model
-            if ((status === 404 || status >= 500) && options.retryOnFailure !== false) {
-                console.warn(`[callGemini] Model ${cleanModelName} returned ${status}. Refreshing model list and trying next best model...`);
-                const nextModel = await window.getActiveModel(apiKey, true, cleanModelName);
-                if (nextModel && nextModel !== cleanModelName) {
-                    showToast(`Model ${cleanModelName.replace('models/', '')} unavailable (${status}). Switched to ${nextModel.replace('models/', '')}. Retrying...`, "info");
-                    return window.callGemini(prompt, { ...options, retryOnFailure: false, excludeModel: cleanModelName });
-                }
+            const retryable = status === 404 || status === 429 || status >= 500;
+            if (retryable && options.retryOnFailure !== false && attempt + 1 < maxAttempts) {
+                const nextExcluded = [...excludedModels, cleanModelName];
+                console.warn(`[callGemini] Model ${cleanModelName} returned ${status}. Trying next available model (attempt ${attempt + 2}/${maxAttempts})...`);
+                return window.callGemini(prompt, {
+                    ...options,
+                    excludedModels: nextExcluded,
+                    attempt: attempt + 1,
+                    forceRefresh: true
+                });
             }
             if (status === 400 || status === 403) throw new Error("Invalid key or API disabled.");
             if (status === 404) throw new Error("Model not found. Retried and failed.");
@@ -2295,9 +2318,30 @@ window.callGemini = async function (prompt, options = {}) {
         if (!text) {
             throw new Error("Empty response from AI.");
         }
+
+        // Persist the working model
+        localStorage.setItem("medicare_gemini_model", cleanModelName);
+        localStorage.setItem("medicare_gemini_model_time", Date.now().toString());
+        if (document.getElementById("geminiActiveModelText")) {
+            document.getElementById("geminiActiveModelText").innerText = `Active Model: ${cleanModelName.replace('models/', '')}`;
+        }
         return text;
     } catch (err) {
-        let safeMsg = err.message.replace(apiKey, "[HIDDEN_KEY]");
+        clearTimeout(timerId);
+        if (err.name === "AbortError") {
+            if (options.retryOnFailure !== false && attempt + 1 < maxAttempts) {
+                const nextExcluded = [...excludedModels, cleanModelName];
+                console.warn(`[callGemini] Model ${cleanModelName} timed out after ${timeoutMs}ms. Trying next available model...`);
+                return window.callGemini(prompt, {
+                    ...options,
+                    excludedModels: nextExcluded,
+                    attempt: attempt + 1,
+                    forceRefresh: true
+                });
+            }
+            throw new Error("Gemini request timed out. Please try again.");
+        }
+        let safeMsg = (err.message || "Unknown AI error").replace(apiKey, "[HIDDEN_KEY]");
         throw new Error(safeMsg);
     }
 };
