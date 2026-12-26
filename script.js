@@ -267,25 +267,10 @@ let verificationRedirectTimer = null;
 let suppressAuthObserver = false;
 
 async function sendVerificationEmailSafe(user) {
-    try {
-        const actionCodeSettings = {
-            url: `${window.location.origin}${window.location.pathname}?emailVerified=true`,
-            handleCodeInApp: false
-        };
-        await sendEmailVerification(user, actionCodeSettings);
-    } catch (verifyErr) {
-        console.warn("[Auth] ActionCodeSettings rejected, falling back to default verification email:", verifyErr);
-        // Only fallback when the continue URL/domain itself was rejected; rethrow token/rate-limit errors
-        if (
-            verifyErr?.code === "auth/unauthorized-continue-uri" ||
-            verifyErr?.code === "auth/invalid-continue-uri" ||
-            verifyErr?.code === "auth/missing-continue-uri"
-        ) {
-            await sendEmailVerification(user);
-        } else {
-            throw verifyErr;
-        }
-    }
+    // Use default Firebase verification email (no external actionCodeSettings URL)
+    // to match the previously working behavior and avoid domain/spam filtering issues.
+    await sendEmailVerification(user);
+    console.log("[Auth] Verification email request accepted by Firebase.");
 }
 
 window.resendVerificationEmail = async function () {
