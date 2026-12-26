@@ -214,6 +214,72 @@ function showSWUpdateToast() {
     );
 }
 
+// PWA Install Prompt & Offline/Online Status Handling
+let deferredInstallPrompt = null;
+
+function isRunningStandalonePWA() {
+    return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (!isRunningStandalonePWA()) {
+        const installBtn = document.getElementById("pwaInstallBtn");
+        if (installBtn) installBtn.classList.remove("hidden");
+    }
+});
+
+window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    const installBtn = document.getElementById("pwaInstallBtn");
+    if (installBtn) installBtn.classList.add("hidden");
+    showToast("MediCare installed! Launch it anytime from your home screen. 🎉", "success", 5000);
+});
+
+window.installMediCarePWA = async function () {
+    if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choiceResult = await deferredInstallPrompt.userChoice;
+        if (choiceResult.outcome === "accepted") {
+            const installBtn = document.getElementById("pwaInstallBtn");
+            if (installBtn) installBtn.classList.add("hidden");
+        }
+        deferredInstallPrompt = null;
+    } else {
+        const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIos) {
+            showToast("On iPhone/iPad: tap Share (⬆️) → 'Add to Home Screen' to install MediCare.", "info", 7000);
+        } else {
+            showToast("Use your browser menu (⋮) → 'Install MediCare' to install this app.", "info", 5000);
+        }
+    }
+};
+
+// Handle PWA shortcut deep links (?page=medicinePage etc.) after login
+window.addEventListener("load", () => {
+    const requestedPage = new URLSearchParams(window.location.search).get("page");
+    const allowedPages = ["dashboardPage", "familyPage", "medicinePage", "appointmentPage", "doctorPage", "analyticsPage", "caregiverPage", "healthPage", "aiPage", "historyPage"];
+    if (requestedPage && allowedPages.includes(requestedPage)) {
+        const applyShortcutPage = setInterval(() => {
+            if (currentUser && typeof window.showPage === "function") {
+                window.showPage(requestedPage);
+                window.history.replaceState({}, document.title, window.location.pathname);
+                clearInterval(applyShortcutPage);
+            }
+        }, 300);
+        setTimeout(() => clearInterval(applyShortcutPage), 15000);
+    }
+});
+
+window.addEventListener("offline", () => {
+    showToast("You're offline. App shell is cached — changes will sync when reconnected.", "warning", 5000);
+});
+
+window.addEventListener("online", () => {
+    showToast("Back online! Syncing with Firebase.", "success", 3000);
+});
+
 
 function getDeviceId() {
     let id = localStorage.getItem("medicare_device_id");

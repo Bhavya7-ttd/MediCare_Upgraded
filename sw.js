@@ -1,5 +1,5 @@
 // MediCare Service Worker - PWA Offline Shell & Push Notifications
-const CACHE_NAME = "medicare-cache-v14";
+const CACHE_NAME = "medicare-cache-v15";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -7,6 +7,9 @@ const ASSETS_TO_CACHE = [
   "./script.js",
   "./manifest.json",
   "./404.html",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
   "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap",
   "https://cdn.jsdelivr.net/npm/chart.js",
   "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
@@ -98,8 +101,8 @@ self.addEventListener("push", event => {
   const title = data.notification?.title || data.title || "💊 MediCare Reminder";
   const options = {
     body: data.notification?.body || data.body || "You have a new healthcare notification.",
-    icon: "https://cdn-icons-png.flaticon.com/512/3004/3004458.png",
-    badge: "https://cdn-icons-png.flaticon.com/512/3004/3004458.png",
+    icon: "./icons/icon-192.png",
+    badge: "./icons/icon-192.png",
     vibrate: [200, 100, 200],
     data: data.data || {},
     actions: [
@@ -119,12 +122,12 @@ self.addEventListener("notificationclick", event => {
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(windowClients => {
       for (let client of windowClients) {
-        if (client.url.includes("index.html") && "focus" in client) {
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
           return client.focus();
         }
       }
       if (clients.openWindow) {
-        return clients.openWindow("./index.html");
+        return clients.openWindow("./");
       }
     })
   );

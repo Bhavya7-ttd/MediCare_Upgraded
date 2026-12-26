@@ -1,23 +1,53 @@
 {
+  "id": "/",
   "name": "MediCare - Smart Medicine Reminder & AI Assistant",
   "short_name": "MediCare",
-  "start_url": "./index.html",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#f5f7ff",
   "theme_color": "#5b5ce2",
-  "description": "Smart medicine reminder, caregiver alerts, family tracking, and AI healthcare assistant powered by Firebase.",
+  "description": "Smart medicine reminder, prescription scanner, caregiver alerts, family tracking, and AI healthcare assistant.",
+  "categories": ["health", "medical", "lifestyle"],
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/3004/3004458.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "https://cdn-icons-png.flaticon.com/512/3004/3004458.png",
+      "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Medicines",
+      "short_name": "Medicines",
+      "url": "./?page=medicinePage",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Appointments",
+      "short_name": "Appointments",
+      "url": "./?page=appointmentPage",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Emergency SOS",
+      "short_name": "SOS",
+      "url": "./?page=caregiverPage",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }
