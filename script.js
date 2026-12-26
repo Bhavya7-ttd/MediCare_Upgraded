@@ -2444,7 +2444,7 @@ window.askHealthAI = async function (e) {
     const apiKey = localStorage.getItem("medicare_gemini_key");
     if (!apiKey) {
         showToast("Add your Gemini key to enable AI.", "warning");
-        const geminiInput = document.getElementById("geminiKeyInput");
+        const geminiInput = document.getElementById("userGeminiApiKey");
         if (geminiInput) geminiInput.focus();
         return;
     }
