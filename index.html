@@ -4,11 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MediCare - Smart Medicine Reminder & AI Assistant</title>
+    <title>MediCare — Smart Medication &amp; Health Companion</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -29,7 +29,7 @@
 
     <!-- PWA & HTTPS Guidance Banner -->
     <div id="pwaNoticeBanner" class="pwa-notice-banner hidden">
-        <span id="pwaNoticeText">ℹ️ <b>PWA Push Notice:</b> Push notifications require HTTPS or localhost. On iOS
+        <span id="pwaNoticeText" data-i18n-html="notification_tip_html">ℹ️ <b>Notification Tip:</b> Background reminders require HTTPS or localhost. On iOS
             Safari, tap Share ➔ "Add to Home Screen".</span>
         <button onclick="this.parentElement.classList.add('hidden')"
             style="background:none;border:none;color:inherit;cursor:pointer;font-weight:bold;width:auto;margin:0;padding:0;">✕</button>
@@ -41,11 +41,11 @@
     <!-- Confirmation Modal -->
     <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
         <div class="modal-card">
-            <h3 id="modalTitle">Confirm Action</h3>
-            <p id="modalMessage">Are you sure you want to proceed?</p>
+            <h3 id="modalTitle" data-i18n="confirm_title">Confirm Action</h3>
+            <p id="modalMessage" data-i18n="confirm_msg">Are you sure you want to proceed?</p>
             <div class="modal-actions">
-                <button id="modalCancelBtn" class="secondary-btn">Cancel</button>
-                <button id="modalConfirmBtn" class="delete-btn">Confirm</button>
+                <button id="modalCancelBtn" class="secondary-btn" data-i18n="common_cancel">Cancel</button>
+                <button id="modalConfirmBtn" class="delete-btn" data-i18n="common_confirm">Confirm</button>
             </div>
         </div>
     </div>
@@ -53,23 +53,22 @@
     <!-- Voice Parsed Medicine Confirmation Modal -->
     <div id="voiceConfirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
         <div class="modal-card" style="max-width:520px;text-align:left;">
-            <h3 id="voiceModalTitle">🎤 Confirm Voice Medicine</h3>
-            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">Review and edit parsed values
-                before saving:</p>
+            <h3 id="voiceModalTitle" data-i18n="voice_modal_title">🎤 Review Voice Entry</h3>
+            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;" data-i18n="voice_modal_sub">Review and edit the detected details before saving:</p>
             <div id="voiceAmbiguousWarning" class="toast toast-warning hidden"
-                style="margin-bottom:12px;font-size:12px;">
-                ⚠️ AM/PM was not clearly spoken. Please verify and choose AM or PM below.
+                style="margin-bottom:12px;font-size:12px;" data-i18n="voice_ambiguous_warn">
+                ⚠️ AM/PM was not clear. Please verify AM or PM below.
             </div>
             <div class="form-group">
-                <label for="voiceParsedName">Medicine Name <span style="color:var(--danger-color)">*</span></label>
+                <label for="voiceParsedName"><span data-i18n="med_name">Medicine Name</span> <span style="color:var(--danger-color)">*</span></label>
                 <input type="text" id="voiceParsedName" placeholder="e.g. Dolo" required>
             </div>
             <div class="form-group">
-                <label for="voiceParsedDosage">Dosage <span style="color:var(--danger-color)">*</span></label>
+                <label for="voiceParsedDosage"><span data-i18n="med_dosage">Dosage</span> <span style="color:var(--danger-color)">*</span></label>
                 <input type="text" id="voiceParsedDosage" placeholder="e.g. 650 mg, 1 tablet" required>
             </div>
             <div class="form-group">
-                <label for="voiceParsedTime">Scheduled Time</label>
+                <label for="voiceParsedTime" data-i18n="med_times">Scheduled Time</label>
                 <div style="display:flex;gap:8px;align-items:center;">
                     <input type="time" id="voiceParsedTime" required style="flex:1;">
                     <select id="voiceParsedMeridiem" style="width:90px;">
@@ -79,22 +78,22 @@
                 </div>
             </div>
             <div class="form-group">
-                <label for="voiceParsedStock">Stock / Quantity <span id="voiceStockLabelHint"
-                        style="font-size:11px;color:var(--text-secondary);">(Spoken count)</span></label>
+                <label for="voiceParsedStock"><span data-i18n="voice_stock_label">Quantity in Stock</span> <span id="voiceStockLabelHint"
+                        style="font-size:11px;color:var(--text-secondary);"></span></label>
                 <input type="number" id="voiceParsedStock" min="0" placeholder="e.g. 15">
             </div>
             <div class="form-group">
-                <label for="voiceParsedFood">Food Timing</label>
+                <label for="voiceParsedFood" data-i18n="med_food">Meal Timing</label>
                 <select id="voiceParsedFood">
-                    <option value="After Food">After Food</option>
-                    <option value="Before Food">Before Food</option>
-                    <option value="With Food">With Food</option>
-                    <option value="Anytime">Anytime</option>
+                    <option value="After Food" data-i18n="food_after">After Food</option>
+                    <option value="Before Food" data-i18n="food_before">Before Food</option>
+                    <option value="With Food" data-i18n="food_with">With Food</option>
+                    <option value="Anytime" data-i18n="food_anytime">Anytime</option>
                 </select>
             </div>
             <div class="modal-actions" style="margin-top:16px;">
-                <button id="voiceCancelBtn" class="secondary-btn" type="button">Cancel</button>
-                <button id="voiceSaveBtn" class="primary-btn" type="button">Save Medicine</button>
+                <button id="voiceCancelBtn" class="secondary-btn" type="button" data-i18n="common_cancel">Cancel</button>
+                <button id="voiceSaveBtn" class="primary-btn" type="button" data-i18n="voice_save_btn">Save Medicine</button>
             </div>
         </div>
     </div>
@@ -102,16 +101,13 @@
     <!-- Duplicate Medicines Management Modal -->
     <div id="duplicateModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
         <div class="modal-card" style="max-width:550px;text-align:left;">
-            <h3>🔍 Duplicate Medicines</h3>
-            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">Identified matching entries (same
-                name, dosage, time, and member):</p>
+            <h3 data-i18n="dup_title">🔍 Duplicate Medicines</h3>
+            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;" data-i18n="dup_sub">Matching entries found (same name, dosage, time, and member):</p>
             <div id="duplicateListContainer" style="max-height:220px;overflow-y:auto;margin-bottom:16px;"></div>
             <div class="modal-actions" style="gap:8px;flex-wrap:wrap;">
-                <button id="duplicateCancelBtn" class="secondary-btn" type="button">Cancel</button>
-                <button id="duplicateDeleteBtn" class="delete-btn" type="button" style="width:auto;">Delete Duplicate
-                    Copies</button>
-                <button id="duplicateMergeBtn" class="primary-btn" type="button" style="width:auto;">Merge Stocks &amp;
-                    Keep 1</button>
+                <button id="duplicateCancelBtn" class="secondary-btn" type="button" data-i18n="common_cancel">Cancel</button>
+                <button id="duplicateDeleteBtn" class="delete-btn" type="button" style="width:auto;" data-i18n="dup_delete">Delete Duplicates</button>
+                <button id="duplicateMergeBtn" class="primary-btn" type="button" style="width:auto;" data-i18n="dup_merge">Merge Stock &amp; Keep 1</button>
             </div>
         </div>
     </div>
@@ -122,15 +118,15 @@
         <div class="modal-card rx-modal-card">
             <div class="rx-modal-header">
                 <div>
-                    <h3 id="rxModalTitle" style="margin-bottom:4px;">📷 Verify Scanned Prescription</h3>
-                    <span id="rxExtractMethodBadge" class="badge">OCR + AI</span>
+                    <h3 id="rxModalTitle" style="margin-bottom:4px;" data-i18n="rx_modal_title">📷 Review Prescription</h3>
+                    <span id="rxExtractMethodBadge" class="badge" data-i18n="rx_badge_smart">Smart Scan</span>
                 </div>
                 <button type="button" class="rx-close-icon-btn" onclick="closePrescriptionConfirmModal()"
                     aria-label="Close">✕</button>
             </div>
 
-            <div class="rx-safety-banner">
-                ⚠️ <b>Please verify every detail</b> against your original prescription before saving. OCR and AI can
+            <div class="rx-safety-banner" data-i18n-html="rx_safety_html">
+                ⚠️ <b>Please verify every detail</b> against your original prescription before saving. Automated scanning can
                 misread medicine names, dosages, or timings. Nothing is saved until you confirm. <b>This app does not
                     replace advice from a doctor or pharmacist.</b>
             </div>
@@ -139,48 +135,48 @@
                 <div class="rx-source-grid">
                     <img id="rxModalPreviewImg" class="rx-modal-preview hidden" alt="Scanned prescription preview">
                     <details class="rx-ocr-details">
-                        <summary>View Raw OCR Text</summary>
+                        <summary data-i18n="rx_detected_text">View Detected Text</summary>
                         <pre id="rxModalOcrText" class="rx-ocr-pre"></pre>
                     </details>
                 </div>
 
                 <div class="rx-med-grid" style="margin-top:12px;">
                     <div class="form-group">
-                        <label for="rxModalFamilyMember">Assign To</label>
+                        <label for="rxModalFamilyMember" data-i18n="med_assign_to">Assign To</label>
                         <select id="rxModalFamilyMember">
-                            <option value="">👤 Self</option>
+                            <option value="" data-i18n="med_self">👤 Self</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="rxModalDoctor">Doctor Name (Optional)</label>
+                        <label for="rxModalDoctor" data-i18n="rx_modal_doctor">Doctor Name (Optional)</label>
                         <input type="text" id="rxModalDoctor" placeholder="e.g. Dr. Smith">
                     </div>
                     <div class="form-group">
-                        <label for="rxModalDate">Prescription Date (Optional)</label>
+                        <label for="rxModalDate" data-i18n="rx_modal_date">Prescription Date (Optional)</label>
                         <input type="date" id="rxModalDate">
                     </div>
                 </div>
 
                 <div class="rx-list-header">
-                    <h4 style="margin:0;">Extracted Medicines</h4>
+                    <h4 style="margin:0;" data-i18n="rx_extracted_heading">Detected Medicines</h4>
                     <button type="button" class="secondary-btn"
                         style="width:auto;padding:6px 12px;font-size:12px;margin:0;"
-                        onclick="addPrescriptionModalRow()">+ Add Medicine</button>
+                        onclick="addPrescriptionModalRow()" data-i18n="rx_add_row">+ Add Medicine</button>
                 </div>
                 <div id="rxModalMedicinesList"></div>
 
                 <label class="repeat-box" style="margin-top:8px;font-size:13px;cursor:pointer;">
                     <input type="checkbox" id="rxModalArchiveCheckbox" style="width:auto;margin:0;">
-                    <span>Also save this prescription photo to Health Tools → Prescription Archive</span>
+                    <span data-i18n="rx_archive_label">Also save this prescription photo to Health Tools → Prescription Records</span>
                 </label>
             </div>
 
             <div class="modal-actions rx-modal-actions">
-                <button type="button" class="secondary-btn" onclick="closePrescriptionConfirmModal()">Cancel</button>
+                <button type="button" class="secondary-btn" onclick="closePrescriptionConfirmModal()" data-i18n="common_cancel">Cancel</button>
                 <button type="button" class="secondary-btn"
-                    onclick="populateMedicineFormFromPrescription()">Populate Form</button>
+                    onclick="populateMedicineFormFromPrescription()" data-i18n="rx_populate_btn">Fill Medicine Form</button>
                 <button type="button" id="rxModalSaveBtn" class="primary-btn"
-                    onclick="confirmAndSavePrescriptionMedicines()">✅ Confirm &amp; Save Selected</button>
+                    onclick="confirmAndSavePrescriptionMedicines()" data-i18n="rx_save_selected_btn">✅ Confirm &amp; Save Selected</button>
             </div>
         </div>
     </div>
@@ -188,30 +184,38 @@
     <!-- Authentication Page -->
     <div id="authPage" class="auth-page">
         <div class="auth-card">
+            <div class="auth-lang-row">
+                <select id="authLanguageSelect" class="lang-select" aria-label="Language"
+                    onchange="setAppLanguage(this.value)">
+                    <option value="en">🌐 English</option>
+                    <option value="te">🌐 తెలుగు</option>
+                    <option value="hi">🌐 हिन्दी</option>
+                </select>
+            </div>
             <div class="auth-logo">💊 <span>MediCare</span></div>
-            <p class="auth-subtitle">Smart Medicine Reminder &amp; Health Assistant</p>
+            <p class="auth-subtitle" data-i18n="app_subtitle">Smart Medication &amp; Health Companion</p>
 
             <!-- Auth Tabs -->
             <div class="auth-tabs" role="tablist">
                 <button id="tabLogin" class="auth-tab active" role="tab" aria-selected="true"
-                    onclick="switchAuthTab('login')">Login</button>
+                    onclick="switchAuthTab('login')" data-i18n="auth_login">Login</button>
                 <button id="tabSignup" class="auth-tab" role="tab" aria-selected="false"
-                    onclick="switchAuthTab('signup')">Sign Up</button>
+                    onclick="switchAuthTab('signup')" data-i18n="auth_signup">Sign Up</button>
             </div>
 
             <form id="authForm" onsubmit="handleAuthSubmit(event)">
                 <div id="signupNameGroup" class="form-group hidden">
-                    <label for="signupName">Full Name</label>
-                    <input type="text" id="signupName" placeholder="John Doe" autocomplete="name">
+                    <label for="signupName" data-i18n="auth_full_name">Full Name</label>
+                    <input type="text" id="signupName" data-i18n-placeholder="auth_name_ph" placeholder="Enter your full name" autocomplete="name">
                 </div>
 
                 <div class="form-group">
-                    <label for="authEmail">Email Address</label>
+                    <label for="authEmail" data-i18n="auth_email">Email Address</label>
                     <input type="email" id="authEmail" placeholder="name@example.com" required autocomplete="email">
                 </div>
 
                 <div class="form-group">
-                    <label for="authPassword">Password</label>
+                    <label for="authPassword" data-i18n="auth_password">Password</label>
                     <div class="password-wrapper">
                         <input type="password" id="authPassword" placeholder="••••••••" required
                             autocomplete="current-password">
@@ -222,12 +226,12 @@
                 </div>
 
                 <button type="submit" id="authSubmitBtn" class="primary-btn">
-                    <span class="btn-text">Login</span>
+                    <span class="btn-text" data-i18n="auth_login">Login</span>
                     <span class="btn-spinner hidden">⏳</span>
                 </button>
             </form>
 
-            <div class="auth-divider"><span>OR</span></div>
+            <div class="auth-divider"><span data-i18n="auth_or">OR</span></div>
 
             <button type="button" id="googleSignInBtn" class="google-btn" onclick="signInWithGoogle()">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -236,15 +240,15 @@
                     <path fill="#FBBC05" d="M5.005 14.03a7.21 7.21 0 0 1 0-4.06V6.83H1.01a11.99 11.99 0 0 0 0 10.34l3.995-3.14z"/>
                     <path fill="#EA4335" d="M12 4.83c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.075 1.19 15.295 0 12 0 7.21 0 3.05 2.79 1.01 6.83l3.995 3.14C5.99 7.02 8.75 4.83 12 4.83z"/>
                 </svg>
-                <span>Continue with Google</span>
+                <span data-i18n="auth_google">Continue with Google</span>
             </button>
 
             <div class="auth-links">
-                <button type="button" class="text-link" onclick="forgotPassword()">Forgot Password?</button>
+                <button type="button" class="text-link" onclick="forgotPassword()" data-i18n="auth_forgot">Forgot Password?</button>
             </div>
 
-            <p class="verify-note">
-                ⚠️ Email/password accounts require verification before login. Google Sign-In is verified instantly.
+            <p class="verify-note" data-i18n="auth_verify_note">
+                Email and password accounts require email verification before sign-in. Google Sign-In verifies instantly.
             </p>
 
             <div id="authMessage" class="auth-message" role="alert"></div>
@@ -270,49 +274,49 @@
                 <ul class="nav-list">
                     <li id="nav-dashboardPage" class="nav-item active" onclick="showPage('dashboardPage')">
                         <span class="nav-icon">🏠</span>
-                        <span class="nav-label">Dashboard</span>
+                        <span class="nav-label" data-i18n="nav_dashboard">Dashboard</span>
                     </li>
                     <li id="nav-familyPage" class="nav-item" onclick="showPage('familyPage')">
                         <span class="nav-icon">👨‍👩‍👧</span>
-                        <span class="nav-label">Family</span>
+                        <span class="nav-label" data-i18n="nav_family">Family</span>
                     </li>
                     <li id="nav-medicinePage" class="nav-item" onclick="showPage('medicinePage')">
                         <span class="nav-icon">💊</span>
-                        <span class="nav-label">Medicines</span>
+                        <span class="nav-label" data-i18n="nav_medicines">Medicines</span>
                     </li>
                     <li id="nav-appointmentPage" class="nav-item" onclick="showPage('appointmentPage')">
                         <span class="nav-icon">📅</span>
-                        <span class="nav-label">Appointments</span>
+                        <span class="nav-label" data-i18n="nav_appointments">Appointments</span>
                     </li>
 
                     <li class="nav-divider"></li>
 
                     <li id="nav-doctorPage" class="nav-item" onclick="showPage('doctorPage')">
                         <span class="nav-icon">🏥</span>
-                        <span class="nav-label">Doctors</span>
+                        <span class="nav-label" data-i18n="nav_doctors">Doctors</span>
                     </li>
                     <li id="nav-analyticsPage" class="nav-item" onclick="showPage('analyticsPage')">
                         <span class="nav-icon">📊</span>
-                        <span class="nav-label">Analytics</span>
+                        <span class="nav-label" data-i18n="nav_analytics">Health Insights</span>
                     </li>
                     <li id="nav-caregiverPage" class="nav-item" onclick="showPage('caregiverPage')">
                         <span class="nav-icon">🧑‍⚕️</span>
-                        <span class="nav-label">Caregiver</span>
+                        <span class="nav-label" data-i18n="nav_caregiver">Caregiver</span>
                     </li>
                     <li id="nav-healthPage" class="nav-item" onclick="showPage('healthPage')">
                         <span class="nav-icon">🩺</span>
-                        <span class="nav-label">Health Tools</span>
+                        <span class="nav-label" data-i18n="nav_health">Health Tools</span>
                     </li>
 
                     <li class="nav-divider"></li>
 
                     <li id="nav-aiPage" class="nav-item" onclick="showPage('aiPage')">
-                        <span class="nav-icon">🤖</span>
-                        <span class="nav-label">AI Assistant</span>
+                        <span class="nav-icon">💬</span>
+                        <span class="nav-label" data-i18n="nav_assistant">Health Assistant</span>
                     </li>
                     <li id="nav-historyPage" class="nav-item" onclick="showPage('historyPage')">
                         <span class="nav-icon">📜</span>
-                        <span class="nav-label">History</span>
+                        <span class="nav-label" data-i18n="nav_history">History</span>
                     </li>
                 </ul>
             </nav>
@@ -320,7 +324,7 @@
             <div class="sidebar-footer">
                 <button class="logout-btn" onclick="logout()">
                     <span class="logout-icon">🚪</span>
-                    <span>Sign Out</span>
+                    <span data-i18n="nav_signout">Sign Out</span>
                 </button>
             </div>
         </aside>
@@ -334,20 +338,25 @@
                 <div class="user-greeting" style="display:flex;align-items:center;gap:12px;">
                     <button class="mobile-menu-btn" id="mobileHeaderMenuBtn" onclick="toggleMobileSidebar(true)"
                         aria-label="Open Navigation Menu" title="Menu">☰</button>
-                    <h2 id="headerWelcomeText">👋 Welcome Back</h2>
+                    <h2 id="headerWelcomeText" data-i18n="welcome_back">👋 Welcome Back</h2>
                 </div>
                 <div class="header-actions">
+                    <select id="appLanguageSelect" class="lang-select" aria-label="Language"
+                        onchange="setAppLanguage(this.value)">
+                        <option value="en">🌐 English</option>
+                        <option value="te">🌐 తెలుగు</option>
+                        <option value="hi">🌐 हिन्दी</option>
+                    </select>
                     <button id="pwaInstallBtn" class="primary-btn hidden"
                         style="width:auto;padding:6px 12px;font-size:12px;margin:0;"
-                        onclick="installMediCarePWA()">📲 Install App</button>
-                    <button class="secondary-btn" style="width:auto;padding:6px 12px;font-size:12px;"
-                        onclick="enableRemindersAndNotifications()">🔔 <span id="notificationStatusText">Enable
-                            Reminders</span></button>
-                    <button class="icon-btn theme-toggle-btn" onclick="toggleTheme()" title="Toggle Dark Mode"
+                        onclick="installMediCarePWA()" data-i18n="btn_install_app">📲 Install App</button>
+                    <button class="secondary-btn" style="width:auto;padding:6px 12px;font-size:12px;margin:0;"
+                        onclick="enableRemindersAndNotifications()">🔔 <span id="notificationStatusText" data-i18n="btn_enable_reminders">Enable Reminders</span></button>
+                    <button class="icon-btn theme-toggle-btn" onclick="toggleTheme()" data-i18n-title="title_toggle_theme" title="Toggle Dark Mode"
                         aria-label="Toggle Theme">
                         <span id="themeIcon">🌙</span>
                     </button>
-                    <div class="notification-badge-wrapper" onclick="showPage('historyPage')" title="Notifications">
+                    <div class="notification-badge-wrapper" onclick="showPage('historyPage')" data-i18n-title="title_notifications" title="Notifications">
                         🔔 <span id="notificationBadge" class="badge-count hidden">0</span>
                     </div>
                 </div>
@@ -357,16 +366,16 @@
             <section id="dashboardPage" class="page-section">
                 <section class="hero">
                     <div class="hero-left">
-                        <h1 id="welcomeText">👋 Welcome</h1>
-                        <p class="hero-subtitle">
-                            Stay healthy by keeping track of medicines, appointments, and daily health activities.
+                        <h1 id="welcomeText" data-i18n="welcome_generic">👋 Welcome</h1>
+                        <p class="hero-subtitle" data-i18n="dash_hero_sub">
+                            Stay on track with your medications, appointments, and daily wellness goals.
                         </p>
                         <div class="caregiver-card">
-                            <span>🔐 Caregiver Code</span>
+                            <span data-i18n="dash_caregiver_code">🔐 Caregiver Access Code</span>
                             <h3 id="caregiverCodeText">---</h3>
                             <button class="secondary-btn"
                                 style="width:auto;padding:6px 14px;font-size:12px;margin-top:8px;"
-                                onclick="regenerateCaregiverCode()">🔄 New Code</button>
+                                onclick="regenerateCaregiverCode()" data-i18n="dash_new_code">🔄 Generate New Code</button>
                         </div>
                     </div>
                     <div class="hero-right">
@@ -378,7 +387,7 @@
                 <!-- Dashboard Card Grid -->
                 <section class="stats-container">
                     <div class="stat-card ring-card">
-                        <h3>Today's Adherence</h3>
+                        <h3 data-i18n="dash_adherence_today">Today's Adherence</h3>
                         <div class="progress-ring-container">
                             <svg class="progress-ring" width="100" height="100">
                                 <circle class="progress-ring-bg" stroke="#e2e8f0" stroke-width="10" fill="transparent"
@@ -392,34 +401,34 @@
                     </div>
 
                     <div class="stat-card">
-                        <h3>⏰ Next Dose</h3>
+                        <h3 data-i18n="dash_next_dose">⏰ Next Dose</h3>
                         <p id="nextDoseText">---</p>
                         <small id="nextDoseCountdown" class="countdown-text"></small>
                     </div>
 
                     <div class="stat-card">
-                        <h3>🔥 Adherence Streak</h3>
+                        <h3 data-i18n="dash_streak">🔥 Consistency Streak</h3>
                         <p id="streakCounter">0 Days</p>
                     </div>
 
                     <div class="stat-card">
-                        <h3>💊 Total Medicines</h3>
+                        <h3 data-i18n="dash_total_meds">💊 Active Medicines</h3>
                         <p id="totalMedicines">0</p>
                     </div>
                     <div class="stat-card">
-                        <h3>Taken Today</h3>
+                        <h3 data-i18n="dash_taken_today">Taken Today</h3>
                         <p id="takenMedicines">0</p>
                     </div>
                     <div class="stat-card">
-                        <h3>Pending</h3>
+                        <h3 data-i18n="dash_pending">Pending</h3>
                         <p id="pendingMedicines">0</p>
                     </div>
                     <div class="stat-card">
-                        <h3>Missed</h3>
+                        <h3 data-i18n="dash_missed">Missed</h3>
                         <p id="missedMedicines">0</p>
                     </div>
                     <div class="stat-card">
-                        <h3>👨‍👩‍👧 Family Members</h3>
+                        <h3 data-i18n="dash_family_members">👨‍👩‍👧 Family Members</h3>
                         <p id="familyCount">0</p>
                     </div>
                 </section>
@@ -428,8 +437,8 @@
                 <div id="dashboardStockAlerts"></div>
 
                 <section class="panel">
-                    <h2>📊 Today's Medication Progress</h2>
-                    <p class="section-subtitle">Complete today's medicines to maintain your health streak.</p>
+                    <h2 data-i18n="dash_progress_title">📊 Today's Medication Progress</h2>
+                    <p class="section-subtitle" data-i18n="dash_progress_sub">Complete today's scheduled doses to maintain your health streak.</p>
                     <div class="progress-box">
                         <div id="progressFill"></div>
                     </div>
@@ -437,10 +446,10 @@
                 </section>
 
                 <section class="panel">
-                    <h2>📄 Health Report Export</h2>
-                    <p class="section-subtitle">Generate a comprehensive health report including medicines,
+                    <h2 data-i18n="dash_report_title">📄 Health Report</h2>
+                    <p class="section-subtitle" data-i18n="dash_report_sub">Download a complete summary of your medicines,
                         appointments, doctors, prescriptions, and history.</p>
-                    <button onclick="downloadHealthReport()" class="primary-btn" style="width:auto;">📥 Download Health
+                    <button onclick="downloadHealthReport()" class="primary-btn" style="width:auto;" data-i18n="dash_report_btn">📥 Download Health
                         Report (PDF)</button>
                 </section>
             </section>
@@ -448,31 +457,31 @@
             <!-- FAMILY PAGE -->
             <section id="familyPage" class="page-section hidden">
                 <section class="panel">
-                    <h2>👨‍👩‍👧 Family Members</h2>
+                    <h2 data-i18n="fam_title">👨‍👩‍👧 Family Profiles</h2>
                     <form onsubmit="addFamilyMember(event)">
                         <div class="form-group">
-                            <label for="familyMemberName">Full Name</label>
-                            <input type="text" id="familyMemberName" placeholder="Name" required>
+                            <label for="familyMemberName" data-i18n="fam_name">Full Name</label>
+                            <input type="text" id="familyMemberName" data-i18n-placeholder="fam_name_ph" placeholder="Enter name" required>
                         </div>
                         <div class="form-group">
-                            <label for="familyMemberRelation">Relation</label>
+                            <label for="familyMemberRelation" data-i18n="fam_relation">Relation</label>
                             <select id="familyMemberRelation" required>
-                                <option value="">Select Relation</option>
-                                <option value="Mother">Mother</option>
-                                <option value="Father">Father</option>
-                                <option value="Spouse">Spouse</option>
-                                <option value="Child">Child</option>
-                                <option value="Other">Other</option>
+                                <option value="" data-i18n="fam_select_relation">Select Relation</option>
+                                <option value="Mother" data-i18n="rel_mother">Mother</option>
+                                <option value="Father" data-i18n="rel_father">Father</option>
+                                <option value="Spouse" data-i18n="rel_spouse">Spouse</option>
+                                <option value="Child" data-i18n="rel_child">Child</option>
+                                <option value="Other" data-i18n="rel_other">Other</option>
                             </select>
                         </div>
-                        <button type="submit" class="primary-btn">+ Add Family Member</button>
+                        <button type="submit" class="primary-btn" data-i18n="fam_add_btn">+ Add Family Member</button>
                     </form>
 
-                    <h2 class="mt">🔍 Search Family Member</h2>
-                    <input type="text" id="familySearch" placeholder="Search by name or relation..."
+                    <h2 class="mt" data-i18n="fam_search_title">🔍 Find Family Member</h2>
+                    <input type="text" id="familySearch" data-i18n-placeholder="fam_search_ph" placeholder="Search by name or relation..."
                         oninput="displayFamilyMembers()">
 
-                    <h2 class="mt">Saved Family Members</h2>
+                    <h2 class="mt" data-i18n="fam_saved_title">Saved Family Members</h2>
                     <div id="familyMemberList"></div>
                 </section>
             </section>
@@ -480,42 +489,42 @@
             <!-- MEDICINES PAGE -->
             <section id="medicinePage" class="page-section hidden">
                 <section class="panel voice-panel">
-                    <h2>🎤 Voice Assistant Input</h2>
-                    <p class="section-subtitle">Hands-free medicine input. Say: <i>"Add Dolo 650 at 8 PM stock 15"</i>
+                    <h2 data-i18n="voice_title">🎤 Voice Medicine Entry</h2>
+                    <p class="section-subtitle" data-i18n-html="voice_sub_html">Add a medicine hands-free. Try saying: <i>"Add Dolo 650 at 8 PM stock 15"</i>
                     </p>
                     <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
                         <select id="voiceLanguage"
                             style="width:auto; padding:6px 10px; border-radius:6px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-color);">
                             <option value="en-IN" selected>English (India)</option>
-                            <option value="te-IN">Telugu (India)</option>
-                            <option value="hi-IN">Hindi (India)</option>
+                            <option value="te-IN">తెలుగు (Telugu)</option>
+                            <option value="hi-IN">हिन्दी (Hindi)</option>
                         </select>
                         <button id="voiceBtn" onclick="toggleVoiceAssistant()" class="secondary-btn"
-                            style="width:auto;">🎤 Start Voice Input</button>
+                            style="width:auto;" data-i18n="voice_start">🎤 Start Voice Entry</button>
                     </div>
-                    <p id="voiceText">Voice command will appear here...</p>
+                    <p id="voiceText" data-i18n="voice_hint">Your spoken command will appear here...</p>
                 </section>
 
                 <section class="panel rx-scanner-panel">
-                    <h2>📷 Scan Prescription (OCR + AI)</h2>
-                    <p class="section-subtitle">Capture or upload a clear photo of your prescription. Extracted details
-                        will be shown for your verification before anything is saved.</p>
+                    <h2 data-i18n="rx_title">📷 Prescription Scanner</h2>
+                    <p class="section-subtitle" data-i18n="rx_sub">Take or upload a clear photo of your prescription. Every detected detail
+                        is shown for your review before anything is saved.</p>
 
                     <div class="rx-upload-actions">
-                        <label class="secondary-btn rx-file-btn" for="rxScanFileInput">
-                            📁 Upload Prescription Photo
+                        <label class="secondary-btn rx-file-btn" for="rxScanFileInput" data-i18n="rx_upload_btn">
+                            📁 Upload Photo
                         </label>
                         <input type="file" id="rxScanFileInput" accept="image/*" hidden
                             onchange="handlePrescriptionScanFile(event)">
 
-                        <label class="secondary-btn rx-file-btn" for="rxScanCameraInput">
-                            📸 Take Photo (Camera)
+                        <label class="secondary-btn rx-file-btn" for="rxScanCameraInput" data-i18n="rx_camera_btn">
+                            📸 Take Photo
                         </label>
                         <input type="file" id="rxScanCameraInput" accept="image/*" capture="environment" hidden
                             onchange="handlePrescriptionScanFile(event)">
 
                         <button type="button" id="rxScanBtn" class="primary-btn" style="width:auto;margin:0;"
-                            onclick="scanPrescription()" disabled>🔍 Scan &amp; Extract Details</button>
+                            onclick="scanPrescription()" disabled data-i18n="rx_scan_btn">🔍 Scan Prescription</button>
                     </div>
 
                     <div id="rxScanPreviewWrap" class="rx-preview-wrap hidden">
@@ -524,115 +533,115 @@
                             <span id="rxScanFileName"></span>
                             <button type="button" class="secondary-btn"
                                 style="width:auto;padding:4px 10px;font-size:12px;margin:0;"
-                                onclick="clearPrescriptionScan()">Remove</button>
+                                onclick="clearPrescriptionScan()" data-i18n="rx_remove_btn">Remove</button>
                         </div>
                     </div>
 
                     <div id="rxScanProgressWrap" class="rx-progress-wrap hidden">
                         <div id="rxScanProgressBar" class="rx-progress-bar"></div>
                     </div>
-                    <p id="rxScanStatus" class="rx-status-text">Upload or capture a clear photo of your prescription to
-                        get started.</p>
+                    <p id="rxScanStatus" class="rx-status-text" data-i18n="rx_status_idle">Upload or capture a clear photo of your prescription to
+                        begin.</p>
 
                     <details id="rxRawOcrDetails" class="rx-ocr-details hidden">
-                        <summary>View Raw OCR Output</summary>
+                        <summary data-i18n="rx_detected_text">View Detected Text</summary>
                         <pre id="rxRawOcrText" class="rx-ocr-pre"></pre>
                     </details>
                 </section>
 
                 <section class="panel">
-                    <h2>💊 Add / Edit Medicine</h2>
+                    <h2 data-i18n="med_form_title">💊 Add / Edit Medicine</h2>
                     <input type="hidden" id="editMedicineId">
 
                     <form onsubmit="saveMedicine(event)">
                         <div class="form-group">
-                            <label for="medicineFamilyMember">Assign To</label>
+                            <label for="medicineFamilyMember" data-i18n="med_assign_to">Assign To</label>
                             <select id="medicineFamilyMember">
-                                <option value="">👤 Self</option>
+                                <option value="" data-i18n="med_self">👤 Self</option>
                             </select>
                         </div>
 
                         <div class="form-group">
-                            <label for="medicineName">Medicine Name</label>
-                            <input type="text" id="medicineName" placeholder="e.g. Paracetamol" required>
+                            <label for="medicineName" data-i18n="med_name">Medicine Name</label>
+                            <input type="text" id="medicineName" data-i18n-placeholder="med_name_ph" placeholder="e.g. Paracetamol" required>
                         </div>
 
                         <div class="form-group">
-                            <label for="medicineDosage">Dosage <span style="color:var(--danger-color)">*</span></label>
-                            <input type="text" id="medicineDosage" placeholder="e.g. 500 mg / 1 tablet" required>
+                            <label for="medicineDosage"><span data-i18n="med_dosage">Dosage</span> <span style="color:var(--danger-color)">*</span></label>
+                            <input type="text" id="medicineDosage" data-i18n-placeholder="med_dosage_ph" placeholder="e.g. 500 mg / 1 tablet" required>
                         </div>
 
                         <div class="form-group">
-                            <label for="medicineCategory">Category</label>
+                            <label for="medicineCategory" data-i18n="med_category">Category</label>
                             <select id="medicineCategory" required>
-                                <option value="">Select Category</option>
-                                <option value="Tablet">Tablet</option>
-                                <option value="Syrup">Syrup</option>
-                                <option value="Injection">Injection</option>
-                                <option value="Drops">Drops</option>
+                                <option value="" data-i18n="med_select_category">Select Category</option>
+                                <option value="Tablet" data-i18n="cat_tablet">Tablet</option>
+                                <option value="Syrup" data-i18n="cat_syrup">Syrup</option>
+                                <option value="Injection" data-i18n="cat_injection">Injection</option>
+                                <option value="Drops" data-i18n="cat_drops">Drops</option>
                             </select>
                         </div>
 
                         <div class="form-group">
-                            <label for="medicineFoodTiming">Food Timing</label>
+                            <label for="medicineFoodTiming" data-i18n="med_food">Meal Timing</label>
                             <select id="medicineFoodTiming">
-                                <option value="Before Food">Before Food</option>
-                                <option value="After Food" selected>After Food</option>
-                                <option value="With Food">With Food</option>
-                                <option value="Anytime">Anytime</option>
+                                <option value="Before Food" data-i18n="food_before">Before Food</option>
+                                <option value="After Food" selected data-i18n="food_after">After Food</option>
+                                <option value="With Food" data-i18n="food_with">With Food</option>
+                                <option value="Anytime" data-i18n="food_anytime">Anytime</option>
                             </select>
                         </div>
 
                         <div class="form-group">
-                            <label for="medicineStock">Stock Count</label>
-                            <input type="number" id="medicineStock" placeholder="e.g. 20" min="0" required>
+                            <label for="medicineStock" data-i18n="med_stock">Quantity in Stock</label>
+                            <input type="number" id="medicineStock" data-i18n-placeholder="med_stock_ph" placeholder="e.g. 20" min="0" required>
                         </div>
 
                         <div class="form-group">
-                            <label for="medicineExpiry">Expiry Date</label>
+                            <label for="medicineExpiry" data-i18n="med_expiry">Expiry Date</label>
                             <input type="date" id="medicineExpiry">
                         </div>
 
                         <div class="form-group">
-                            <label>Dose Times</label>
+                            <label data-i18n="med_times">Dose Times</label>
                             <div id="timeInputs">
                                 <input type="time" class="medicineTime" required>
                             </div>
                             <button type="button" class="secondary-btn" style="width:auto;margin-top:8px;"
-                                onclick="addTimeField()">+ Add Time</button>
+                                onclick="addTimeField()" data-i18n="med_add_time">+ Add Time</button>
                         </div>
 
                         <div class="form-group">
                             <label class="repeat-box">
                                 <input type="checkbox" id="repeatDaily" checked>
-                                Repeat Daily
+                                <span data-i18n="med_repeat">Repeat Daily</span>
                             </label>
                         </div>
 
                         <div class="form-group">
-                            <label for="medicineNotes">Special Notes</label>
-                            <textarea id="medicineNotes" placeholder="e.g. Take with warm water"></textarea>
+                            <label for="medicineNotes" data-i18n="med_notes">Special Notes</label>
+                            <textarea id="medicineNotes" data-i18n-placeholder="med_notes_ph" placeholder="e.g. Take with warm water"></textarea>
                         </div>
 
-                        <button type="submit" class="primary-btn">+ Save Medicine</button>
+                        <button type="submit" class="primary-btn" data-i18n="med_save_btn">+ Save Medicine</button>
                         <button type="button" id="cancelEditMedBtn" class="secondary-btn hidden"
-                            onclick="resetMedicineForm()">Cancel Edit</button>
+                            onclick="resetMedicineForm()" data-i18n="med_cancel_edit">Cancel Edit</button>
                     </form>
 
-                    <h2 class="mt">🔍 Filter &amp; Search Medicines</h2>
+                    <h2 class="mt" data-i18n="med_filter_title">🔍 Filter &amp; Search Medicines</h2>
                     <div class="search-bar-row">
                         <select id="medicineFilterMember" onchange="displayMedicines()">
-                            <option value="">All Members</option>
+                            <option value="" data-i18n="med_all_members">All Members</option>
                         </select>
-                        <input type="text" id="searchMedicine" placeholder="Search by name, category, or member..."
+                        <input type="text" id="searchMedicine" data-i18n-placeholder="med_search_ph" placeholder="Search by name, category, or member..."
                             oninput="displayMedicines()">
                     </div>
 
                     <div
                         style="display:flex;justify-content:space-between;align-items:center;margin-top:24px;flex-wrap:wrap;gap:8px;">
-                        <h2 style="margin:0;">📋 Active Medicines</h2>
+                        <h2 style="margin:0;" data-i18n="med_active_title">📋 Active Medicines</h2>
                         <button type="button" class="secondary-btn" style="width:auto;padding:6px 14px;font-size:13px;"
-                            onclick="checkAndHandleDuplicates()">🔍 Manage Duplicates</button>
+                            onclick="checkAndHandleDuplicates()" data-i18n="med_duplicates_btn">🔍 Manage Duplicates</button>
                     </div>
                     <div id="medicineList"></div>
                 </section>
@@ -641,32 +650,32 @@
             <!-- APPOINTMENTS PAGE -->
             <section id="appointmentPage" class="page-section hidden">
                 <section class="panel">
-                    <h2>📅 Doctor Appointments</h2>
+                    <h2 data-i18n="app_title">📅 Doctor Appointments</h2>
                     <form onsubmit="addAppointment(event)">
                         <div class="form-group">
-                            <label for="doctorName">Doctor Name</label>
+                            <label for="doctorName" data-i18n="app_doctor">Doctor Name</label>
                             <input type="text" id="doctorName" placeholder="Dr. Smith" required>
                         </div>
                         <div class="form-group">
-                            <label for="hospitalName">Hospital / Clinic</label>
+                            <label for="hospitalName" data-i18n="app_hospital">Hospital / Clinic</label>
                             <input type="text" id="hospitalName" placeholder="City Hospital">
                         </div>
                         <div class="form-group">
-                            <label for="appointmentDate">Date</label>
+                            <label for="appointmentDate" data-i18n="app_date">Date</label>
                             <input type="date" id="appointmentDate" required>
                         </div>
                         <div class="form-group">
-                            <label for="appointmentTime">Time</label>
+                            <label for="appointmentTime" data-i18n="app_time">Time</label>
                             <input type="time" id="appointmentTime" required>
                         </div>
                         <div class="form-group">
-                            <label for="appointmentNotes">Notes</label>
-                            <textarea id="appointmentNotes" placeholder="Bring previous test results"></textarea>
+                            <label for="appointmentNotes" data-i18n="app_notes">Notes</label>
+                            <textarea id="appointmentNotes" data-i18n-placeholder="app_notes_ph" placeholder="Bring previous test results"></textarea>
                         </div>
-                        <button type="submit" class="primary-btn">+ Add Appointment</button>
+                        <button type="submit" class="primary-btn" data-i18n="app_add_btn">+ Schedule Appointment</button>
                     </form>
 
-                    <h2 class="mt">Upcoming Consultations</h2>
+                    <h2 class="mt" data-i18n="app_upcoming_title">Upcoming Appointments</h2>
                     <div id="appointmentList"></div>
                 </section>
             </section>
@@ -674,30 +683,30 @@
             <!-- DOCTORS PAGE -->
             <section id="doctorPage" class="page-section hidden">
                 <section class="panel">
-                    <h2>🏥 Doctor Directory</h2>
+                    <h2 data-i18n="doc_title">🏥 Doctor Directory</h2>
                     <form onsubmit="addDoctor(event)">
                         <div class="form-group">
-                            <label for="doctorManageName">Doctor Name</label>
+                            <label for="doctorManageName" data-i18n="doc_name">Doctor Name</label>
                             <input type="text" id="doctorManageName" placeholder="Dr. John Doe" required>
                         </div>
                         <div class="form-group">
-                            <label for="doctorSpecialization">Specialization</label>
-                            <input type="text" id="doctorSpecialization"
-                                placeholder="Cardiologist, General Practitioner" required>
+                            <label for="doctorSpecialization" data-i18n="doc_spec">Specialization</label>
+                            <input type="text" id="doctorSpecialization" data-i18n-placeholder="doc_spec_ph"
+                                placeholder="Cardiologist, General Physician" required>
                         </div>
                         <div class="form-group">
-                            <label for="doctorContact">Contact Phone</label>
-                            <input type="tel" id="doctorContact" placeholder="+1 234 567 8900" required>
+                            <label for="doctorContact" data-i18n="doc_phone">Contact Phone</label>
+                            <input type="tel" id="doctorContact" placeholder="+91 98765 43210" required>
                         </div>
                         <div class="form-group">
-                            <label for="doctorHospital">Hospital / Clinic</label>
+                            <label for="doctorHospital" data-i18n="doc_hospital">Hospital / Clinic</label>
                             <input type="text" id="doctorHospital" placeholder="St. Jude Clinic" required>
                         </div>
-                        <button type="submit" class="primary-btn">+ Add Doctor</button>
+                        <button type="submit" class="primary-btn" data-i18n="doc_add_btn">+ Save Doctor</button>
                     </form>
 
-                    <h2 class="mt">Saved Doctors</h2>
-                    <input type="text" id="doctorSearch" placeholder="Search doctor by name or specialty..."
+                    <h2 class="mt" data-i18n="doc_saved_title">Saved Doctors</h2>
+                    <input type="text" id="doctorSearch" data-i18n-placeholder="doc_search_ph" placeholder="Search doctor by name or specialty..."
                         oninput="displayDoctors()">
                     <div id="doctorList"></div>
                 </section>
@@ -706,44 +715,43 @@
             <!-- ANALYTICS PAGE -->
             <section id="analyticsPage" class="page-section hidden">
                 <section class="panel">
-                    <h2>📊 Adherence &amp; Health Analytics</h2>
+                    <h2 data-i18n="ana_title">📊 Health Insights</h2>
                     <div class="stats-container">
                         <div class="stat-card">
-                            <h3>Adherence Rate</h3>
+                            <h3 data-i18n="ana_rate">Adherence Rate</h3>
                             <p id="adherencePercent">0%</p>
                         </div>
                         <div class="stat-card">
-                            <h3>Missed Doses</h3>
+                            <h3 data-i18n="ana_missed">Missed Doses</h3>
                             <p id="missedThisWeek">0</p>
                         </div>
                         <div class="stat-card">
-                            <h3>Appointments</h3>
+                            <h3 data-i18n="ana_appointments">Appointments</h3>
                             <p id="appointmentCount">0</p>
                         </div>
                         <div class="stat-card">
-                            <h3>Saved Doctors</h3>
+                            <h3 data-i18n="ana_doctors">Saved Doctors</h3>
                             <p id="doctorCount">0</p>
                         </div>
                     </div>
 
                     <div id="analyticsChartsContainer" class="analytics-charts-grid">
                         <div class="chart-card">
-                            <h3>Weekly Adherence Trend (Past 7 Days)</h3>
+                            <h3 data-i18n="ana_weekly_chart">Weekly Adherence Trend (Past 7 Days)</h3>
                             <canvas id="weeklyAdherenceChart" height="220"></canvas>
                         </div>
                         <div class="chart-card">
-                            <h3>Missed Doses Overview (Past 7 Days)</h3>
+                            <h3 data-i18n="ana_missed_chart">Missed Doses Overview (Past 7 Days)</h3>
                             <canvas id="missedDosesChart" height="220"></canvas>
                         </div>
                     </div>
                     <div id="analyticsEmptyState" class="empty-state hidden" style="padding:40px 20px;">
                         <div class="empty-icon">📊</div>
-                        <h3>No Dose History Recorded Yet</h3>
-                        <p class="empty-text">Take, skip, or log medicines to view your 7-day adherence trends and
-                            health analytics!</p>
+                        <h3 data-i18n="ana_empty_title">No Dose History Recorded Yet</h3>
+                        <p class="empty-text" data-i18n="ana_empty_text">Mark doses as taken or skipped to view your 7-day adherence insights.</p>
                     </div>
 
-                    <h2 class="mt">👨‍👩‍👧 Family Member Breakdown</h2>
+                    <h2 class="mt" data-i18n="ana_family_breakdown">👨‍👩‍👧 Family Member Summary</h2>
                     <div id="familyStatsBox"></div>
                 </section>
             </section>
@@ -751,84 +759,79 @@
             <!-- CAREGIVER PAGE -->
             <section id="caregiverPage" class="page-section hidden">
                 <section class="panel">
-                    <h2>🚨 Emergency Contact</h2>
-                    <p class="section-subtitle">Saved privately to your account for emergency reference.</p>
+                    <h2 data-i18n="cg_emergency_title">🚨 Emergency Contact</h2>
+                    <p class="section-subtitle" data-i18n="cg_emergency_sub">Stored privately in your account for quick access during emergencies.</p>
                     <form onsubmit="saveEmergencyContact(event)">
                         <div class="form-group">
-                            <label for="emergencyName">Contact Name</label>
+                            <label for="emergencyName" data-i18n="cg_contact_name">Contact Name</label>
                             <input type="text" id="emergencyName" placeholder="Name" required>
                         </div>
                         <div class="form-group">
-                            <label for="emergencyPhone">Phone Number</label>
-                            <input type="tel" id="emergencyPhone" placeholder="+1 234 567 8900" required>
+                            <label for="emergencyPhone" data-i18n="cg_contact_phone">Phone Number</label>
+                            <input type="tel" id="emergencyPhone" placeholder="+91 98765 43210" required>
                         </div>
-                        <button type="submit" class="primary-btn">Save Emergency Contact</button>
+                        <button type="submit" class="primary-btn" data-i18n="cg_save_contact">Save Emergency Contact</button>
                     </form>
                     <div id="emergencyContactBox" class="mt"></div>
                 </section>
 
                 <section class="panel">
-                    <h2>🚨 Emergency SOS</h2>
-                    <p class="section-subtitle">Sends an immediate real-time SOS broadcast to your authorized
-                        caregiver's devices.</p>
-                    <button id="sosButton" class="delete-btn sos-main-btn" onclick="triggerSOS()">🚨 SEND EMERGENCY SOS
-                        ALERT</button>
+                    <h2 data-i18n="cg_sos_title">🚨 Emergency SOS</h2>
+                    <p class="section-subtitle" data-i18n="cg_sos_sub">Sends an immediate emergency alert to your authorized caregivers.</p>
+                    <button id="sosButton" class="delete-btn sos-main-btn" onclick="triggerSOS()" data-i18n="cg_sos_btn">🚨 SEND EMERGENCY SOS ALERT</button>
                     <div id="sosStatus" class="mt"></div>
                 </section>
 
                 <section class="panel">
-                    <h2>👨‍⚕ Caregiver Connection Portal</h2>
-                    <p>Share this code with your caregiver to allow them to monitor your adherence:</p>
+                    <h2 data-i18n="cg_portal_title">👨‍⚕️ Caregiver Access</h2>
+                    <p data-i18n="cg_portal_sub">Share this code with a trusted caregiver so they can monitor your schedule:</p>
                     <div class="code-box" id="myCaregiverCode">---</div>
 
-                    <h3 class="mt">📥 Pending Caregiver Link Requests</h3>
-                    <p class="section-subtitle">Caregivers requesting access to your health monitoring dashboard.</p>
+                    <h3 class="mt" data-i18n="cg_pending_title">📥 Pending Access Requests</h3>
+                    <p class="section-subtitle" data-i18n="cg_pending_sub">Caregivers requesting permission to view your medication schedule.</p>
                     <div id="caregiverRequestsList"></div>
 
-                    <h3 class="mt">✅ Authorized Caregivers</h3>
+                    <h3 class="mt" data-i18n="cg_authorized_title">✅ Authorized Caregivers</h3>
                     <div id="authorizedCaregiversList"></div>
 
-                    <h3 class="mt">🔗 Connect to a Patient (For Caregivers)</h3>
-                    <p class="section-subtitle">Enter a patient's code to send them a link request.</p>
+                    <h3 class="mt" data-i18n="cg_connect_title">🔗 Connect to a Patient</h3>
+                    <p class="section-subtitle" data-i18n="cg_connect_sub">Enter a patient's access code to request caregiver access.</p>
                     <div class="form-group">
-                        <label for="caregiverSearchCode">Patient Caregiver Code</label>
-                        <input type="text" id="caregiverSearchCode" placeholder="Enter Patient Code e.g. CG-ABC123">
-                        <button type="button" class="primary-btn" onclick="requestPatientLink()">Request Patient
-                            Link</button>
+                        <label for="caregiverSearchCode" data-i18n="cg_code_label">Patient Access Code</label>
+                        <input type="text" id="caregiverSearchCode" data-i18n-placeholder="cg_code_ph" placeholder="Enter Patient Code e.g. CG-ABC123">
+                        <button type="button" class="primary-btn" onclick="requestPatientLink()" data-i18n="cg_request_btn">Request Access</button>
                     </div>
 
-                    <h3 class="mt">My Linked Patients</h3>
+                    <h3 class="mt" data-i18n="cg_linked_title">Linked Patients</h3>
                     <div id="linkedPatientsList"></div>
 
                     <div id="caregiverData" class="mt"></div>
 
-                    <h3 class="mt">🚨 Patient Live Alerts Feed</h3>
+                    <h3 class="mt" data-i18n="cg_alerts_feed">🚨 Live Patient Alerts</h3>
                     <div id="caregiverViewAlertList"></div>
                 </section>
 
                 <section class="panel danger-zone-panel">
-                    <h2 style="color:var(--danger-color);">⚠️ Account & Data Management</h2>
-                    <p class="section-subtitle">Permanently delete your profile, medicine logs, prescriptions, device
-                        tokens, and all account data.</p>
-                    <button class="delete-btn" style="width:auto;" onclick="confirmDeleteAccount()">🗑 Delete My Account
-                        & All My Data</button>
+                    <h2 style="color:var(--danger-color);" data-i18n="cg_danger_title">⚠️ Account Management</h2>
+                    <p class="section-subtitle" data-i18n="cg_danger_sub">Permanently delete your profile, medication schedules, prescriptions, and all associated data.</p>
+                    <button class="delete-btn" style="width:auto;" onclick="confirmDeleteAccount()" data-i18n="cg_delete_btn">🗑 Delete My Account &amp; Data</button>
                 </section>
             </section>
 
             <!-- HEALTH TOOLS PAGE -->
             <section id="healthPage" class="page-section hidden">
                 <section class="panel">
-                    <h2>🔔 Push Notifications & Reminder Settings</h2>
-                    <p class="section-subtitle">Manage browser notification permissions and test push delivery.</p>
+                    <h2 data-i18n="ht_notif_title">🔔 Notifications &amp; Reminders</h2>
+                    <p class="section-subtitle" data-i18n="ht_notif_sub">Manage notification permissions and send a quick test alert.</p>
                     <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
-                        <span>Status: <strong id="healthPagePermStatus">Unknown</strong></span>
+                        <span><span data-i18n="ht_status_label">Status:</span> <strong id="healthPagePermStatus">Unknown</strong></span>
                         <button onclick="enableRemindersAndNotifications()" class="primary-btn"
-                            style="width:auto;">Request Permission</button>
-                        <button onclick="sendTestNotification()" class="secondary-btn" style="width:auto;">🧪 Send Test
-                            Notification</button>
+                            style="width:auto;" data-i18n="ht_request_perm">Enable Notifications</button>
+                        <button onclick="sendTestNotification()" class="secondary-btn" style="width:auto;" data-i18n="ht_test_notif">🧪 Send Test Alert</button>
                     </div>
                     <div id="notificationUnblockHelp" class="hidden"
-                        style="background:var(--bg-secondary); padding:10px; border-radius:8px; font-size:13px; color:var(--text-secondary);">
+                        style="background:var(--bg-secondary); padding:10px; border-radius:8px; font-size:13px; color:var(--text-secondary);"
+                        data-i18n-html="ht_unblock_html">
                         <b>How to unblock notifications:</b><br>
                         1. Click the lock/tune icon next to the URL in your browser address bar.<br>
                         2. Change "Notifications" setting from <i>Block</i> to <i>Allow</i>.<br>
@@ -837,36 +840,35 @@
                 </section>
 
                 <section class="panel">
-                    <h2>🔊 Spoken Reminders Settings</h2>
-                    <p class="section-subtitle">Configure text-to-speech voice announcements for due medicine reminders.
-                    </p>
+                    <h2 data-i18n="ht_speech_title">🔊 Voice Reminders</h2>
+                    <p class="section-subtitle" data-i18n="ht_speech_sub">Customize spoken announcements when your medication reminders are due.</p>
 
                     <div class="form-group">
                         <label class="repeat-box" style="font-weight:600; cursor:pointer;">
                             <input type="checkbox" id="speakRemindersToggle" checked onchange="updateSpeechSettings()">
-                            Speak reminders aloud
+                            <span data-i18n="ht_speak_toggle">Speak reminders aloud</span>
                         </label>
                     </div>
 
                     <div
                         style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:15px; margin-bottom:15px;">
                         <div class="form-group">
-                            <label for="voiceLanguageSelect">Voice Language</label>
+                            <label for="voiceLanguageSelect" data-i18n="ht_voice_lang">Voice Language</label>
                             <select id="voiceLanguageSelect" onchange="updateSpeechSettings()">
-                                <option value="en-IN" selected>English (India) [en-IN]</option>
-                                <option value="te-IN">Telugu (India) [te-IN]</option>
-                                <option value="hi-IN">Hindi (India) [hi-IN]</option>
+                                <option value="en-IN" selected>English (India)</option>
+                                <option value="te-IN">తెలుగు (Telugu)</option>
+                                <option value="hi-IN">हिन्दी (Hindi)</option>
                             </select>
                         </div>
 
                         <div class="form-group">
-                            <label for="voiceVolume">Volume (<span id="voiceVolumeVal">100</span>%)</label>
+                            <label for="voiceVolume"><span data-i18n="ht_volume">Volume</span> (<span id="voiceVolumeVal">100</span>%)</label>
                             <input type="range" id="voiceVolume" min="0" max="100" value="100"
                                 oninput="updateSpeechSettings()">
                         </div>
 
                         <div class="form-group">
-                            <label for="voiceRate">Speed / Rate (<span id="voiceRateVal">1.0</span>x)</label>
+                            <label for="voiceRate"><span data-i18n="ht_speed">Speaking Speed</span> (<span id="voiceRateVal">1.0</span>x)</label>
                             <input type="range" id="voiceRate" min="0.5" max="2.0" step="0.1" value="1.0"
                                 oninput="updateSpeechSettings()">
                         </div>
@@ -875,99 +877,94 @@
                     <div class="form-group">
                         <label class="repeat-box" style="font-size:13px; color:var(--text-secondary); cursor:pointer;">
                             <input type="checkbox" id="aiReminderPhraseToggle" onchange="updateSpeechSettings()">
-                            Use Gemini AI to generate friendly reminder sentences (Optional)
+                            <span data-i18n="ht_friendly_toggle">Use personalized friendly reminder messages (Optional)</span>
                         </label>
                     </div>
 
                     <div style="display:flex; gap:10px; align-items:center;">
-                        <button type="button" onclick="testVoiceReminder()" class="secondary-btn" style="width:auto;">🔊
-                            Test Voice</button>
+                        <button type="button" onclick="testVoiceReminder()" class="secondary-btn" style="width:auto;" data-i18n="ht_test_voice">🔊 Test Voice</button>
                         <span id="speechStatusMessage" style="font-size:12px; color:var(--text-secondary);"></span>
                     </div>
                 </section>
 
                 <section class="panel">
-                    <h2>💧 Water Intake Reminder</h2>
-                    <p class="section-subtitle">Receive browser notifications to stay hydrated throughout the day.</p>
+                    <h2 data-i18n="ht_water_title">💧 Hydration Reminder</h2>
+                    <p class="section-subtitle" data-i18n="ht_water_sub">Receive gentle reminders to drink water throughout the day.</p>
                     <div class="form-group">
-                        <label for="waterInterval">Reminder Interval</label>
+                        <label for="waterInterval" data-i18n="ht_water_interval">Reminder Interval</label>
                         <select id="waterInterval">
-                            <option value="30">Every 30 Minutes</option>
-                            <option value="60" selected>Every 1 Hour</option>
-                            <option value="120">Every 2 Hours</option>
+                            <option value="30" data-i18n="ht_every_30">Every 30 Minutes</option>
+                            <option value="60" selected data-i18n="ht_every_60">Every 1 Hour</option>
+                            <option value="120" data-i18n="ht_every_120">Every 2 Hours</option>
                         </select>
                     </div>
-                    <button onclick="startWaterReminder()" class="primary-btn" style="width:auto;">Start
-                        Reminder</button>
-                    <button onclick="stopWaterReminder()" class="secondary-btn" style="width:auto;">Stop
-                        Reminder</button>
+                    <button onclick="startWaterReminder()" class="primary-btn" style="width:auto;" data-i18n="ht_start_reminder">Start Reminder</button>
+                    <button onclick="stopWaterReminder()" class="secondary-btn" style="width:auto;" data-i18n="ht_stop_reminder">Stop Reminder</button>
                 </section>
 
                 <section class="panel">
-                    <h2>⚖ BMI Health Calculator</h2>
+                    <h2 data-i18n="ht_bmi_title">⚖️ BMI Calculator</h2>
                     <form onsubmit="calculateBMI(event)">
                         <div class="form-group">
-                            <label for="heightInput">Height (cm)</label>
+                            <label for="heightInput" data-i18n="ht_height">Height (cm)</label>
                             <input type="number" id="heightInput" placeholder="170" required min="50" max="250">
                         </div>
                         <div class="form-group">
-                            <label for="weightInput">Weight (kg)</label>
+                            <label for="weightInput" data-i18n="ht_weight">Weight (kg)</label>
                             <input type="number" id="weightInput" placeholder="70" required min="20" max="300">
                         </div>
-                        <button type="submit" class="primary-btn">Calculate BMI</button>
+                        <button type="submit" class="primary-btn" data-i18n="ht_calc_bmi">Calculate BMI</button>
                     </form>
                     <div id="bmiResultContainer" class="mt"></div>
                 </section>
 
                 <section class="panel">
-                    <h2>📄 Prescription Records &amp; Image Archive</h2>
+                    <h2 data-i18n="ht_rx_title">📄 Prescription Records</h2>
                     <form onsubmit="addPrescriptionRecord(event)">
                         <div class="form-group">
-                            <label for="prescriptionDoctor">Doctor Name</label>
+                            <label for="prescriptionDoctor" data-i18n="ht_rx_doctor">Doctor Name</label>
                             <input type="text" id="prescriptionDoctor" placeholder="Dr. Smith" required>
                         </div>
                         <div class="form-group">
-                            <label for="prescriptionMedicine">Prescription Title / Medicines</label>
-                            <input type="text" id="prescriptionMedicine" placeholder="e.g. Antibiotics Course" required>
+                            <label for="prescriptionMedicine" data-i18n="ht_rx_title_field">Title / Medicines</label>
+                            <input type="text" id="prescriptionMedicine" data-i18n-placeholder="ht_rx_title_ph" placeholder="e.g. Antibiotics Course" required>
                         </div>
                         <div class="form-group">
-                            <label for="prescriptionDate">Date</label>
+                            <label for="prescriptionDate" data-i18n="ht_rx_date">Date</label>
                             <input type="date" id="prescriptionDate" required>
                         </div>
                         <div class="form-group">
-                            <label for="prescriptionFile">Prescription Image / Document (PNG, JPG, PDF)</label>
+                            <label for="prescriptionFile" data-i18n="ht_rx_file">Prescription Image or PDF</label>
                             <input type="file" id="prescriptionFile" accept="image/*,.pdf">
                         </div>
                         <div class="form-group">
-                            <label for="prescriptionNotes">Notes</label>
-                            <textarea id="prescriptionNotes"
+                            <label for="prescriptionNotes" data-i18n="ht_rx_notes">Notes</label>
+                            <textarea id="prescriptionNotes" data-i18n-placeholder="ht_rx_notes_ph"
                                 placeholder="Dosage instructions or follow-up notes"></textarea>
                         </div>
-                        <button type="submit" class="primary-btn">+ Save Prescription Record</button>
+                        <button type="submit" class="primary-btn" data-i18n="ht_rx_save">+ Save Prescription</button>
                     </form>
 
-                    <h2 class="mt">Saved Prescriptions</h2>
+                    <h2 class="mt" data-i18n="ht_rx_saved">Saved Prescriptions</h2>
                     <div id="prescriptionList"></div>
                 </section>
             </section>
 
-            <!-- AI ASSISTANT PAGE -->
+            <!-- HEALTH ASSISTANT PAGE -->
             <section id="aiPage" class="page-section hidden">
                 <section class="panel" style="margin-bottom:15px;">
-                    <h2>🔑 Google Gemini API Key Setup</h2>
-                    <p class="section-subtitle">Each user needs their own Gemini API key. The key is stored only in this
-                        browser (`localStorage` under `medicare_gemini_key`) and is never sent to any server other than
-                        Google Gemini API.</p>
+                    <h2 data-i18n="asst_setup_title">🔑 Health Assistant Setup</h2>
+                    <p class="section-subtitle" data-i18n="asst_setup_sub">Smart answers and enhanced voice/prescription reading use your own Google Gemini API key. It is stored only in this browser and never sent to any other server.</p>
                     <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
-                        <input type="password" id="userGeminiApiKey"
-                            placeholder="Paste your Gemini API Key here (e.g. AIzaSy...)"
+                        <input type="password" id="userGeminiApiKey" data-i18n-placeholder="asst_key_ph"
+                            placeholder="Paste your Google Gemini API key"
                             style="flex:1; min-width:260px; margin-bottom:0;" autocomplete="off">
                         <button type="button" class="primary-btn" style="width:auto; white-space:nowrap;"
-                            onclick="saveGeminiKey()">💾 Save Key</button>
+                            onclick="saveGeminiKey()" data-i18n="asst_save_key">💾 Save Key</button>
                         <button type="button" class="secondary-btn" style="width:auto; white-space:nowrap;"
-                            onclick="removeGeminiKey()">🗑 Remove Key</button>
+                            onclick="removeGeminiKey()" data-i18n="asst_remove_key">🗑 Remove Key</button>
                         <button type="button" class="secondary-btn" style="width:auto; white-space:nowrap;"
-                            onclick="testGeminiKey()">🧪 Test Key</button>
+                            onclick="testGeminiKey()" data-i18n="asst_test_key">🧪 Verify Key</button>
                     </div>
                     <div
                         style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:12px;">
@@ -980,27 +977,25 @@
                         </div>
                         <div style="display:flex; align-items:center; gap:8px;">
                             <label for="geminiModelOverride"
-                                style="margin:0; font-weight:500; font-size:12px;">Model:</label>
+                                style="margin:0; font-weight:500; font-size:12px;" data-i18n="asst_model_label">Model:</label>
                             <select id="geminiModelOverride"
                                 style="padding:4px; font-size:12px; border-radius:4px; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-color);">
-                                <option value="auto">Auto (Recommended)</option>
+                                <option value="auto" data-i18n="asst_model_auto">Auto (Recommended)</option>
                             </select>
                             <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener"
-                                style="color:var(--primary-color); font-weight:600; text-decoration:underline; margin-left:10px;">🔗
-                                Get a free key</a>
+                                style="color:var(--primary-color); font-weight:600; text-decoration:underline; margin-left:10px;" data-i18n="asst_get_key">🔗 Get a free key</a>
                         </div>
                     </div>
                 </section>
 
 
                 <section class="panel ai-chat-panel">
-                    <h2>🤖 MediCare AI Assistant</h2>
+                    <h2 data-i18n="asst_title">💬 MediCare Health Assistant</h2>
 
-                    <div class="ai-disclaimer-banner">
-                        ⚠️ <b>Medical Disclaimer</b>: MediCare AI provides general informational assistance based on
-                        your active health profile. It is <b>not</b> a substitute for professional medical diagnosis or
-                        treatment. For urgent health issues or emergencies, contact emergency services (911/108)
-                        immediately.
+                    <div class="ai-disclaimer-banner" data-i18n-html="asst_disclaimer_html">
+                        ⚠️ <b>Medical Disclaimer:</b> MediCare Health Assistant provides general health information based on
+                        your active profile. It does <b>not</b> replace advice, diagnosis, or treatment from a doctor or
+                        pharmacist. For emergencies, call <b>108 / 911</b> immediately.
                     </div>
 
 
@@ -1008,23 +1003,22 @@
                         <label
                             style="font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;">
                             <input type="checkbox" id="aiConsentCheckbox" checked style="width:auto;margin:0;">
-                            I agree that my question and active medication context will be processed securely by Google
-                            Gemini AI.
+                            <span data-i18n="asst_consent">I agree to send my question and active medication context securely to the assistant service.</span>
                         </label>
                     </div>
 
                     <div id="chatHistory" class="chat-history-box">
-                        <div class="chat-bubble assistant-bubble">
-                            👋 Hello! I am your MediCare AI Health Assistant. Ask me about your medicine schedules,
-                            general health guidance, or wellness tips!
+                        <div class="chat-bubble assistant-bubble" data-i18n="asst_welcome">
+                            👋 Hello! I am your MediCare Health Assistant. Ask me about your medication schedule,
+                            general wellness tips, or reminders.
                         </div>
                     </div>
 
                     <form onsubmit="askHealthAI(event)" class="chat-input-row">
-                        <input type="text" id="aiQuestion"
+                        <input type="text" id="aiQuestion" data-i18n-placeholder="asst_input_ph"
                             placeholder="Ask a health question (e.g. When should I take my morning dose?)..." required
                             autocomplete="off">
-                        <button type="submit" id="aiSubmitBtn" class="primary-btn" style="width:auto;">Send 🚀</button>
+                        <button type="submit" id="aiSubmitBtn" class="primary-btn" style="width:auto;" data-i18n="asst_send">Send 🚀</button>
                     </form>
                 </section>
             </section>
@@ -1034,30 +1028,30 @@
                 <section class="panel">
                     <div
                         style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                        <h2>🔔 Notification Center & SOS Log</h2>
+                        <h2 data-i18n="hist_notif_title">🔔 Notification Center</h2>
                         <button onclick="clearNotificationHistory()" class="secondary-btn"
-                            style="width:auto; padding:6px 12px; font-size:12px;">🗑 Clear History</button>
+                            style="width:auto; padding:6px 12px; font-size:12px;" data-i18n="hist_clear_all">🗑 Clear History</button>
                     </div>
                     <div id="caregiverAlertList" class="mt">
-                        <p class="empty-text">No recent alerts or notifications.</p>
+                        <p class="empty-text" data-i18n="hist_no_alerts">No recent alerts or notifications.</p>
                     </div>
                     <div id="notificationCenter" class="mt"></div>
                 </section>
 
                 <section class="panel">
-                    <h2>📜 Dose History &amp; Log</h2>
+                    <h2 data-i18n="hist_log_title">📜 Medication History</h2>
                     <div class="filter-row"
                         style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
                         <div style="display:flex;align-items:center;gap:8px;">
-                            <label for="historyFilterDate">Filter by Date:</label>
+                            <label for="historyFilterDate" data-i18n="hist_filter_date">Filter by Date:</label>
                             <select id="historyFilterDate" onchange="filterHistoryByDate()">
-                                <option value="all">All Time</option>
-                                <option value="today">Today</option>
-                                <option value="week">Past 7 Days</option>
+                                <option value="all" data-i18n="hist_all_time">All Time</option>
+                                <option value="today" data-i18n="hist_today">Today</option>
+                                <option value="week" data-i18n="hist_past_week">Past 7 Days</option>
                             </select>
                         </div>
                         <button type="button" class="secondary-btn" style="width:auto;padding:6px 14px;font-size:13px;"
-                            onclick="clearOldHistory()">🧹 Clear Old History (&gt;7 days missed)</button>
+                            onclick="clearOldHistory()" data-i18n="hist_clear_old">🧹 Clear Old Missed Logs (&gt;7 days)</button>
                     </div>
                     <div id="historyList" class="mt"></div>
                 </section>
@@ -1066,34 +1060,34 @@
             <!-- Privacy Policy Modal -->
             <div id="privacyModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
                 <div class="modal-card" style="max-width:600px; text-align:left;">
-                    <h3>🔒 MediCare Privacy Policy</h3>
+                    <h3 data-i18n="privacy_title">🔒 MediCare Privacy Policy</h3>
                     <div style="max-height:300px; overflow-y:auto; font-size:13px; line-height:1.6; margin:15px 0;">
-                        <p><b>1. Data Ownership & Storage:</b> Your personal health records, medicine schedules,
+                        <p><b>1. Data Ownership &amp; Storage:</b> Your personal health records, medicine schedules,
                             appointments, and prescriptions are stored securely in Google Firebase Firestore and
                             Firebase Storage associated strictly with your authenticated user account.</p>
                         <p><b>2. Caregiver Access:</b> Patient data is only accessible to authorized caregivers after
-                            explicit link confirmation via 24-hour single-use caregiver codes. Access can be revoked at
+                            explicit link confirmation via expiring caregiver access codes. Access can be revoked at
                             any time.</p>
-                        <p><b>3. AI Assistant:</b> Health questions submitted via the AI Assistant are processed
-                            securely by Google Gemini API. No identifiable personal health information is sold or shared
-                            with third parties.</p>
+                        <p><b>3. Health Assistant:</b> Health questions submitted via the Health Assistant are processed
+                            securely using your configured Google Gemini API key. No identifiable personal health information
+                            is sold or shared with third parties.</p>
                         <p><b>4. Data Deletion:</b> You retain full control to permanently delete your account and all
                             associated Firestore documents, Storage files, and device tokens at any time using the
-                            "Delete My Account" feature in Caregiver/Account settings.</p>
+                            "Delete My Account &amp; Data" feature in Caregiver settings.</p>
                     </div>
                     <div class="modal-actions">
                         <button onclick="document.getElementById('privacyModal').classList.add('hidden')"
-                            class="primary-btn">Close</button>
+                            class="primary-btn" data-i18n="common_close">Close</button>
                     </div>
                 </div>
             </div>
 
             <!-- App Footer -->
             <footer class="app-footer">
-                <p>💊 <b>MediCare Reminder System</b> — Your Personal Healthcare Companion ❤️ | <a href="#"
+                <p>💊 <b data-i18n="footer_brand">MediCare — Your Personal Health Companion</b> ❤️ | <a href="#"
                         onclick="document.getElementById('privacyModal').classList.remove('hidden'); return false;"
-                        style="color:var(--primary-color);">Privacy Policy</a></p>
-                <p style="font-size:11.5px;color:var(--text-muted);margin-top:6px;">
+                        style="color:var(--primary-color);" data-i18n="footer_privacy">Privacy Policy</a></p>
+                <p style="font-size:11.5px;color:var(--text-muted);margin-top:6px;" data-i18n-html="footer_disclaimer_html">
                     ⚠️ Medical Disclaimer: MediCare is a reminder and tracking tool only. It does <b>not</b> replace
                     advice, diagnosis, or treatment from a qualified doctor or pharmacist. In an emergency, call
                     <b>108 / 911</b> immediately.
@@ -1105,13 +1099,13 @@
         <!-- Mobile Bottom Tab Bar -->
         <nav class="mobile-tab-bar">
             <button id="tab-dashboardPage" class="active" onclick="showPage('dashboardPage')"
-                title="Dashboard">🏠<span>Dashboard</span></button>
+                title="Dashboard">🏠<span data-i18n="nav_dashboard">Dashboard</span></button>
             <button id="tab-familyPage" onclick="showPage('familyPage')"
-                title="Family">👨‍👩‍👧<span>Family</span></button>
+                title="Family">👨‍👩‍👧<span data-i18n="nav_family">Family</span></button>
             <button id="tab-medicinePage" onclick="showPage('medicinePage')"
-                title="Medicines">💊<span>Medicines</span></button>
-            <button id="tab-caregiverPage" onclick="showPage('caregiverPage')" title="SOS">🚨<span>SOS</span></button>
-            <button id="tab-menuBtn" onclick="toggleMobileSidebar()" title="More Sections">☰<span>Menu</span></button>
+                title="Medicines">💊<span data-i18n="nav_medicines">Medicines</span></button>
+            <button id="tab-caregiverPage" onclick="showPage('caregiverPage')" title="SOS">🚨<span data-i18n="nav_sos">SOS</span></button>
+            <button id="tab-menuBtn" onclick="toggleMobileSidebar()" title="More Sections">☰<span data-i18n="nav_menu">Menu</span></button>
         </nav>
     </div>
 

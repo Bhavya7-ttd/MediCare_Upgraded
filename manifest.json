@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "name": "MediCare - Smart Medicine Reminder & AI Assistant",
+  "name": "MediCare — Smart Medication & Health Companion",
   "short_name": "MediCare",
   "start_url": "./",
   "scope": "./",
@@ -8,7 +8,7 @@
   "orientation": "portrait-primary",
   "background_color": "#f5f7ff",
   "theme_color": "#5b5ce2",
-  "description": "Smart medicine reminder, prescription scanner, caregiver alerts, family tracking, and AI healthcare assistant.",
+  "description": "Smart medication reminders, prescription scanner, caregiver access, family profiles, and personal health companion in English, Telugu, and Hindi.",
   "categories": ["health", "medical", "lifestyle"],
   "icons": [
     {

@@ -18,6 +18,8 @@ import {
     deleteUser
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
+import { getAppLanguage, t, applyTranslations, SUPPORTED_LANGUAGES } from "./i18n.js";
+
 import {
     getFirestore,
     doc,
@@ -118,6 +120,51 @@ let currentAuthTab = "login";
 // Chart.js Instances
 let weeklyAdherenceChartInstance = null;
 let missedDosesChartInstance = null;
+
+// --------------------------------------------------------------------------
+// Language / Localization (English, Telugu, Hindi)
+// --------------------------------------------------------------------------
+window.t = t;
+window.getAppLanguage = getAppLanguage;
+
+function updateGreetingText() {
+    const name = currentUserData?.name;
+    const greeting = name ? t("welcome_name", `👋 Welcome, ${name}`, { name }) : t("welcome_generic", "👋 Welcome");
+    const welcomeEl = document.getElementById("welcomeText");
+    const headerWelcomeEl = document.getElementById("headerWelcomeText");
+    if (welcomeEl) welcomeEl.innerText = greeting;
+    if (headerWelcomeEl) headerWelcomeEl.innerText = greeting;
+}
+
+window.setAppLanguage = async function (lang, persistRemote = true) {
+    const normalized = SUPPORTED_LANGUAGES.includes(lang) ? lang : "en";
+    localStorage.setItem("medicare_lang", normalized);
+    applyTranslations(normalized, true);
+    updateGreetingText();
+
+    // Refresh submit button label on auth card
+    const submitBtnText = document.querySelector("#authSubmitBtn .btn-text");
+    if (submitBtnText) {
+        submitBtnText.innerText = currentAuthTab === "signup" ? t("auth_create_account") : t("auth_login");
+    }
+
+    // Refresh notification button label if permission already granted
+    const statusTextHeader = document.getElementById("notificationStatusText");
+    if (statusTextHeader && "Notification" in window && Notification.permission === "granted") {
+        statusTextHeader.innerText = `${t("btn_reminders_enabled", "Reminders Enabled")} ✅`;
+    }
+
+    if (persistRemote && currentUser) {
+        try {
+            await updateDoc(doc(db, "users", currentUser.uid), { "settings.language": normalized });
+        } catch (err) {
+            console.warn("[i18n] Could not save language preference:", err);
+        }
+    }
+};
+
+// Apply saved language immediately on startup
+applyTranslations(getAppLanguage(), false);
 
 // --------------------------------------------------------------------------
 // Non-Blocking Toast Notification System (Replaces alert())
@@ -515,7 +562,7 @@ window.switchAuthTab = function (tab, preserveMessage = false) {
             loginTab.setAttribute("aria-selected", "false");
         }
         if (nameGroup) nameGroup.classList.remove("hidden");
-        if (submitBtnText) submitBtnText.innerText = "Create Account";
+        if (submitBtnText) submitBtnText.innerText = t("auth_create_account", "Create Account");
     } else {
         if (loginTab) {
             loginTab.classList.add("active");
@@ -526,7 +573,7 @@ window.switchAuthTab = function (tab, preserveMessage = false) {
             signupTab.setAttribute("aria-selected", "false");
         }
         if (nameGroup) nameGroup.classList.add("hidden");
-        if (submitBtnText) submitBtnText.innerText = "Login";
+        if (submitBtnText) submitBtnText.innerText = t("auth_login", "Login");
     }
     if (!preserveMessage && msg) msg.innerText = "";
 };
@@ -906,9 +953,10 @@ onAuthStateChanged(auth, async (user) => {
         document.getElementById("appPage").removeAttribute("aria-hidden");
         document.getElementById("authPage").setAttribute("inert", "");
 
-        const greeting = `Welcome, ${currentUserData.name || "User"} 👋`;
-        document.getElementById("welcomeText").innerText = greeting;
-        document.getElementById("headerWelcomeText").innerText = greeting;
+        const savedLang = localStorage.getItem("medicare_lang") || currentUserData?.settings?.language || "en";
+        localStorage.setItem("medicare_lang", SUPPORTED_LANGUAGES.includes(savedLang) ? savedLang : "en");
+        applyTranslations(savedLang, false);
+        updateGreetingText();
         document.getElementById("caregiverCodeText").innerText = currentUserData.caregiverCode || "---";
         document.getElementById("myCaregiverCode").innerText = currentUserData.caregiverCode || "---";
 
@@ -2318,8 +2366,8 @@ function renderAIChats() {
 
     if (aiChats.length === 0) {
         historyBox.innerHTML = `
-            <div class="chat-bubble assistant-bubble">
-                👋 Hello! I am your MediCare AI Health Assistant. Ask me about your medicine schedules, general health guidance, or wellness tips!
+            <div class="chat-bubble assistant-bubble" data-i18n="asst_welcome">
+                ${escapeHtml(t("asst_welcome", "👋 Hello! I am your MediCare Health Assistant. Ask me about your medication schedule, general wellness tips, or reminders."))}
             </div>
         `;
         return;
@@ -3723,7 +3771,7 @@ window.startVoiceAssistant = async function () {
             isVoiceStarting = false;
             isVoiceListening = true;
             if (btn) {
-                btn.innerText = "🛑 Stop Voice Input";
+                btn.innerText = t("voice_stop", "🛑 Stop Listening");
                 btn.style.background = "var(--danger-color)";
                 btn.style.color = "#fff";
             }
@@ -3798,7 +3846,7 @@ function resetVoiceAssistantUI() {
     recognition = null;
     const btn = document.getElementById("voiceBtn");
     if (btn) {
-        btn.innerText = "🎤 Start Voice Input";
+        btn.innerText = t("voice_start", "🎤 Start Voice Entry");
         btn.style.background = "";
         btn.style.color = "";
     }
@@ -4240,7 +4288,7 @@ async function processVoiceCommand(cmd) {
     // Bug 2(d): Send raw transcript to Gemini first when user has a Gemini key
     if (apiKey) {
         try {
-            showToast("Extracting medicine details with Gemini AI... 🤖", "info");
+            showToast("Understanding your voice command...", "info");
             const systemPrompt = `You are a precision medical voice assistant. The user dictated a medicine reminder.
 IMPORTANT: Speech-to-text engines frequently mishear medicine names, dosages, and numbers (e.g. "add download 658 p.m." is a mishearing of "Add Dolo 650 at 8 PM", "croaking" for "Crocin", "parasitemol" for "Paracetamol").
 Infer the intended medicine name from common medications (Dolo, Crocin, Paracetamol, etc.), proper dosage (e.g. 650 mg), times in 24hr HH:MM format ("8 PM", "8 p.m.", "8 in the evening/night" MUST be "20:00". Only use AM when AM or morning is specified), and stock count if spoken ("stock 15", "15 tablets", "quantity 15", "15 pieces").
@@ -4674,7 +4722,7 @@ window.enableRemindersAndNotifications = async function () {
     const permission = await Notification.requestPermission();
     console.log("[NotificationPermission] State:", permission);
 
-    if (statusTextHeader) statusTextHeader.innerText = permission === "granted" ? "Reminders Enabled ✅" : "Enable Reminders";
+    if (statusTextHeader) statusTextHeader.innerText = permission === "granted" ? `${t("btn_reminders_enabled", "Reminders Enabled")} ✅` : t("btn_enable_reminders", "Enable Reminders");
     if (statusTextPage) statusTextPage.innerText = permission.toUpperCase();
 
     if (permission === "granted") {
@@ -4977,24 +5025,24 @@ window.scanPrescription = async function () {
     if (scanBtn) scanBtn.disabled = true;
 
     try {
-        // Step 1: OCR via Tesseract.js
+        // Step 1: Read text from prescription photo
         let ocrText = "";
         if (window.Tesseract && typeof window.Tesseract.recognize === "function") {
-            setStatus("Running OCR on prescription image...", 10);
+            setStatus("Reading prescription image...", 10);
             const result = await window.Tesseract.recognize(rxScanState.dataUrl, "eng", {
                 logger: (info) => {
                     if (info.status === "recognizing text" && typeof info.progress === "number") {
                         setStatus(`Reading prescription text (${Math.round(info.progress * 100)}%)...`, 15 + info.progress * 55);
                     } else if (info.status) {
-                        setStatus(`OCR: ${info.status}...`, 15);
+                        setStatus("Processing image...", 15);
                     }
                 }
             });
             ocrText = (result?.data?.text || "").trim();
         } else {
-            setStatus("OCR library unavailable — attempting AI vision extraction...", 35);
+            setStatus("Reader temporarily unavailable — attempting smart scan...", 35);
             if (!localStorage.getItem("medicare_gemini_key")) {
-                throw new Error("OCR engine failed to load (check internet connection). Add a Gemini API key or retry.");
+                throw new Error("Image reader could not load (check your internet connection). Please add an assistant key or retry.");
             }
         }
 
@@ -5004,13 +5052,13 @@ window.scanPrescription = async function () {
             ocrDetails.classList.remove("hidden");
         }
 
-        // Step 2: Structured extraction with Gemini AI (with OCR text + image)
+        // Step 2: Structured extraction with Smart Scan
         let extracted = null;
         let usedAI = false;
         const apiKey = localStorage.getItem("medicare_gemini_key");
 
         if (apiKey) {
-            setStatus("Analyzing prescription with Gemini AI...", 78);
+            setStatus("Reviewing prescription details...", 78);
             const systemInstruction = `You are a careful medical prescription OCR assistant.
 Extract prescription details from the provided prescription image and OCR text.
 Never invent medicines that are not present. If a field is unclear, leave it blank or null so the user can verify it.
@@ -5077,18 +5125,18 @@ Return ONLY valid JSON with this exact schema:
                     usedAI = true;
                 }
             } catch (aiErr) {
-                console.warn("[PrescriptionScanner] Gemini extraction failed, falling back to local parser:", aiErr);
-                showToast("AI extraction unavailable — used local OCR parser instead. Please review carefully.", "warning", 5000);
+                console.warn("[PrescriptionScanner] Smart scan failed, falling back to basic scan:", aiErr);
+                showToast("Smart scan unavailable — basic scan used instead. Please review carefully.", "warning", 5000);
             }
         }
 
-        // Step 3: Local OCR parser fallback
+        // Step 3: Basic parser fallback
         if (!extracted) {
-            setStatus("Parsing extracted OCR text locally...", 90);
+            setStatus("Organizing prescription details...", 90);
             extracted = window.parsePrescriptionLocally(ocrText);
         }
 
-        // Always open verification modal even if 0 medicines detected so user can inspect OCR & add manually
+        // Always open review modal even if 0 medicines detected so user can inspect detected text & add manually
         if (!extracted.medicines || extracted.medicines.length === 0) {
             extracted.medicines = [{
                 name: "",
@@ -5100,9 +5148,9 @@ Return ONLY valid JSON with this exact schema:
                 repeatDaily: true,
                 notes: ""
             }];
-            showToast("No medicine lines were auto-detected. Review the OCR text and enter details below.", "warning", 6000);
+            showToast("No medicine lines were auto-detected. Review the detected text and enter details below.", "warning", 6000);
         } else {
-            showToast(`Extracted ${extracted.medicines.length} medicine(s) (${usedAI ? "OCR + Gemini AI" : "Local OCR"}). Please verify before saving.`, "success", 5000);
+            showToast(`Detected ${extracted.medicines.length} medicine(s) (${usedAI ? t("rx_badge_smart", "Smart Scan") : t("rx_badge_basic", "Basic Scan")}). Please review before saving.`, "success", 5000);
         }
 
         rxScanState.extracted = extracted;
@@ -5201,7 +5249,7 @@ window.openPrescriptionConfirmModal = function (extracted, ocrText, imageDataUrl
 
     const methodBadge = document.getElementById("rxExtractMethodBadge");
     if (methodBadge) {
-        methodBadge.innerText = usedAI ? "OCR + Gemini AI" : "Local OCR Parser";
+        methodBadge.innerText = usedAI ? t("rx_badge_smart", "Smart Scan") : t("rx_badge_basic", "Basic Scan");
     }
 
     const previewImg = document.getElementById("rxModalPreviewImg");
@@ -5211,7 +5259,7 @@ window.openPrescriptionConfirmModal = function (extracted, ocrText, imageDataUrl
     }
 
     const ocrPre = document.getElementById("rxModalOcrText");
-    if (ocrPre) ocrPre.innerText = ocrText || "(No text returned by OCR)";
+    if (ocrPre) ocrPre.innerText = ocrText || "(No text detected)";
 
     const docInput = document.getElementById("rxModalDoctor");
     const dateInput = document.getElementById("rxModalDate");
@@ -5525,7 +5573,7 @@ window.confirmAndSavePrescriptionMedicines = async function () {
                     doctor,
                     medicine: medNames || "Scanned Prescription",
                     date: rxDate,
-                    notes: "Archived automatically from Prescription Scanner (OCR + AI)",
+                    notes: "Archived from Prescription Scanner",
                     fileUrl,
                     createdAt: serverTimestamp()
                 });

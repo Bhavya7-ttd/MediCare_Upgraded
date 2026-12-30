@@ -118,10 +118,11 @@ firebase deploy --only functions
 ### Phase 3: Features
 - [x] **Medicines**: Dosage, food timing, frequency, notes, "Mark Taken / Skip / Snooze" actions, low-stock warnings.
 - [x] **Analytics**: Chart.js charts for weekly adherence trend and missed doses overview with per-family-member statistics.
-- [x] **AI Assistant**: Real-time chat interface with Firestore message history (`aiChats`), disclaimer banner, emergency query guardrails.
+- [x] **Health Assistant**: Real-time chat interface with Firestore message history (`aiChats`), disclaimer banner, and emergency query guardrails.
 - [x] **Health Tools**: BMI calculator with category badges (`Underweight`, `Normal`, `Overweight`, `Obese`), prescription image/PDF upload archive (Firebase Storage + base64 fallback), water intake reminder.
 - [x] **Health Report**: Clean printable / PDF export report window with complete patient medication profile.
-- [x] **Prescription Scanner (OCR + AI)**: Upload or capture a prescription photo, extract details using Tesseract.js + Gemini AI (with local parser fallback), verify/edit inside a confirmation modal, optionally archive the photo, and populate the Medicines form or save selected medicines.
+- [x] **Prescription Scanner**: Upload or capture a prescription photo, review detected details inside a confirmation screen, optionally archive the photo, and fill the Medicines form or save selected medicines.
+- [x] **Multi-Language Support (English, తెలుగు, हिन्दी)**: Switch the full application UI and voice reminders seamlessly between English, Telugu, and Hindi.
 - [x] **Appointments & 1-Hour Reminders**: In-app reminder alerts 1 hour before each appointment with chime, browser notification, toast, speech announcement, and Notification Center log.
 - [x] **Caregiver Adherence Summary**: Caregivers can view today's adherence %, Taken/Pending/Missed counts, low-stock badges, and live SOS/missed-dose alerts.
 - [x] **Notification Center**: Past alerts log with date filters (All Time, Today, Past 7 Days).
