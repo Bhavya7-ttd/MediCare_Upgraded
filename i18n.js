@@ -153,7 +153,7 @@ export const TRANSLATIONS = {
         med_duplicates_btn: "🔍 Manage Duplicates",
 
         // Appointments
-        app_title: "📅 Doctor Appointments",
+        appt_title: "📅 Doctor Appointments",
         app_doctor: "Doctor Name",
         app_hospital: "Hospital / Clinic",
         app_date: "Date",
@@ -440,7 +440,7 @@ export const TRANSLATIONS = {
         med_duplicates_btn: "🔍 డూప్లికేట్లను నిర్వహించండి",
 
         // Appointments
-        app_title: "📅 డాక్టర్ అపాయింట్‌మెంట్లు",
+        appt_title: "📅 డాక్టర్ అపాయింట్‌మెంట్లు",
         app_doctor: "డాక్టర్ పేరు",
         app_hospital: "ఆసుపత్రి / క్లినిక్",
         app_date: "తేదీ",
@@ -727,7 +727,7 @@ export const TRANSLATIONS = {
         med_duplicates_btn: "🔍 डुप्लिकेट प्रबंधित करें",
 
         // Appointments
-        app_title: "📅 डॉक्टर अपॉइंटमेंट",
+        appt_title: "📅 डॉक्टर अपॉइंटमेंट",
         app_doctor: "डॉक्टर का नाम",
         app_hospital: "अस्पताल / क्लिनिक",
         app_date: "तिथि",

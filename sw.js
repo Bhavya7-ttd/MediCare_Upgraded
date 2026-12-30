@@ -1,5 +1,5 @@
 // MediCare Service Worker - PWA Offline Shell & Push Notifications
-const CACHE_NAME = "medicare-cache-v20";
+const CACHE_NAME = "medicare-cache-v21";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -52,13 +52,15 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  // Bypass cache for Firestore, Firebase Auth, Functions, and Gemini REST API
-  if (
-    event.request.url.includes("firestore.googleapis.com") ||
-    event.request.url.includes("identitytoolkit.googleapis.com") ||
-    event.request.url.includes("cloudfunctions.net") ||
-    event.request.url.includes("generativelanguage.googleapis.com")
-  ) {
+  // Let the browser handle cross-origin requests (Firebase SDKs, Google Auth, APIs, CDNs)
+  // and backend /api/ routes directly so the service worker CSP never blocks them.
+  let requestUrl;
+  try {
+    requestUrl = new URL(event.request.url);
+  } catch (e) {
+    return;
+  }
+  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith("/api/")) {
     return;
   }
 
